@@ -110,21 +110,27 @@
     white-space: nowrap;
   }
   #temp { display: inline-block; font-size: 18rem; font-weight: 800; }
-  /* iOS Safari'de emoji, normal yazı tipleriyle font-size'a göre BÜYÜMEZ (16px'i geçmez);
-     yalnızca "AppleColorEmoji" yazı tipiyle büyür. Bu yüzden emoji öğelerinde bu aile
-     kullanılır; aksi halde boyut düğmesi kutuyu büyütür ama sembol aynı kalır (kayıyor gibi görünür). */
+  /* iOS Safari emoji'yi font-size ile büyütmez (16px'te sabitlenir; AppleColorEmoji da
+     9.3.5'te işe yaramaz). Bu yüzden hava sembolleri SVG olarak çizilir; kutu 1em kare
+     olur ve font-size ile net büyür → boyut düğmesi artık gerçekten büyütür. */
   #icon {
     display: inline-block;
+    width: 1em;
+    height: 1em;
     font-size: 18rem;
     font-weight: 400;
     margin-top: 0.04em;
-    font-family: AppleColorEmoji, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+    line-height: 0;
   }
+  #icon svg { display: block; width: 100%; height: 100%; }
   .emo {
     display: inline-block;
-    font-weight: 400;
-    font-family: AppleColorEmoji, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+    width: 1em;
+    height: 1em;
+    vertical-align: -0.12em;
+    line-height: 0;
   }
+  .emo svg { display: block; width: 100%; height: 100%; }
 
   /* --- Alt bölüm: diğer bilgiler (yükseklik oranı panelden ayarlanır) --- */
   #bottom {
@@ -146,14 +152,28 @@
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
   }
+  /* Şehir, en alttaki "güncellendi" satırının SOLUNDA beyaz olarak gösterilir. */
   #city {
     display: inline-block;
     font-size: 4rem;
     font-weight: 800;
+    color: #fff;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    max-width: 100%;
+    max-width: 60%;
+    margin-right: 1.2rem;
+  }
+  #statusRow {
+    display: -webkit-flex;
+    display: flex;
+    -webkit-align-items: baseline;
+    align-items: baseline;
+    -webkit-justify-content: center;
+    justify-content: center;
+    -webkit-flex-wrap: wrap;
+    flex-wrap: wrap;
+    margin-top: 0.4rem;
   }
   /* 24 saatlik grafik şerit (SVG ile çizilir; yüksekliği JS hesaplar) */
   #condition {
@@ -167,7 +187,7 @@
   .stripEmpty { color: #5cb3ff; font-size: 3rem; font-weight: 700; }
   #details { display: block; color: #c3cfe2; font-size: 2.6rem; font-weight: 700; margin-top: 0.4rem; line-height: 1.35; }
   #forecast { display: block; color: #e2e9f5; font-size: 5rem; font-weight: 700; margin-top: 0.4rem; line-height: 1.25; }
-  #status { display: block; color: #8f9db5; font-size: 2rem; font-weight: 600; margin-top: 0.4rem; }
+  #status { display: inline-block; color: #8f9db5; font-size: 2rem; font-weight: 600; }
   #buttons {
     display: -webkit-flex;
     display: flex;
@@ -319,16 +339,18 @@
         <div id="date">&nbsp;</div>
       </div>
       <div id="topRight">
-        <span id="wxBig"><span id="temp">--°C</span><span id="icon">🌡</span></span>
+        <span id="wxBig"><span id="temp">--°C</span><span id="icon"></span></span>
       </div>
     </section>
 
     <section id="bottom">
-      <div id="city">Hava durumu yükleniyor…</div>
       <div id="condition"></div>
       <div id="details"></div>
       <div id="forecast"></div>
-      <div id="status">v8</div>
+      <div id="statusRow">
+        <span id="city">Hava durumu yükleniyor…</span>
+        <span id="status">v9</span>
+      </div>
       <div id="buttons">
         <button id="btnRefresh" type="button">Yenile</button>
         <button id="btnLoc" type="button">Konumum</button>
@@ -520,16 +542,67 @@
       default: return 'unknown';
     }
   }
-  var EMOJI = {
-    clear: '☀️', partly: '⛅️', cloudy: '☁️', fog: '🌫',
-    drizzle: '🌦', rain: '🌧', snow: '❄️', thunder: '⛈', unknown: '🌡'
-  };
   var DESC = {
     clear: 'Açık', partly: 'Parçalı bulutlu', cloudy: 'Bulutlu', fog: 'Sisli',
     drizzle: 'Çisenti', rain: 'Yağmurlu', snow: 'Karlı', thunder: 'Gök gürültülü', unknown: 'Bilinmiyor'
   };
-  function emoji(c) { return EMOJI[c] || EMOJI.unknown; }
   function desc(c) { return DESC[c] || DESC.unknown; }
+
+  /* ---------- hava sembolleri (SVG) ----------
+     iOS 9.3.5 Safari'de emoji font-size ile BÜYÜMEZ: kutunun ölçüsü artar ama glifin
+     kendisi 16px civarında sabit kalır (bkz. SO "Emojis won't scale beyond 16px on iOS").
+     Bu yüzden semboller SVG olarak çizilir; her boyutta net büyür. */
+  function sunRays(cx, cy, inner, outer, w) {
+    var s = '';
+    for (var i = 0; i < 8; i++) {
+      var a = i * Math.PI / 4;
+      s += '<line x1="' + r1(cx + Math.cos(a) * inner) + '" y1="' + r1(cy + Math.sin(a) * inner) +
+           '" x2="' + r1(cx + Math.cos(a) * outer) + '" y2="' + r1(cy + Math.sin(a) * outer) +
+           '" stroke="#ffd24a" stroke-width="' + w + '" stroke-linecap="round"/>';
+    }
+    return s;
+  }
+  function cloudShape(fill, dy) {
+    return '<g fill="' + fill + '" transform="translate(0,' + (dy || 0) + ')">' +
+      '<circle cx="23" cy="41" r="10"/><circle cx="36" cy="34" r="14"/>' +
+      '<circle cx="47" cy="42" r="8"/><rect x="21" y="42" width="29" height="9" rx="4.5"/></g>';
+  }
+  function rainDrops(xs, y0, len) {
+    var s = '';
+    for (var i = 0; i < xs.length; i++) {
+      s += '<line x1="' + xs[i] + '" y1="' + y0 + '" x2="' + (xs[i] - 2) + '" y2="' + (y0 + len) +
+           '" stroke="#7ec8ff" stroke-width="4" stroke-linecap="round"/>';
+    }
+    return s;
+  }
+  var ICONS = {
+    clear: function () { return sunRays(32, 32, 17, 25, 4) + '<circle cx="32" cy="32" r="12" fill="#ffd24a"/>'; },
+    partly: function () {
+      return sunRays(22, 21, 12, 18, 3.4) + '<circle cx="22" cy="21" r="8" fill="#ffd24a"/>' + cloudShape('#d3dff2', 7);
+    },
+    cloudy: function () { return cloudShape('#9db0cc', -5) + cloudShape('#d3dff2', 7); },
+    fog: function () {
+      return cloudShape('#d3dff2', -7) +
+        '<line x1="15" y1="48" x2="49" y2="48" stroke="#c3d2e8" stroke-width="4" stroke-linecap="round"/>' +
+        '<line x1="19" y1="56" x2="45" y2="56" stroke="#c3d2e8" stroke-width="4" stroke-linecap="round"/>';
+    },
+    drizzle: function () { return cloudShape('#d3dff2', -7) + rainDrops([29, 39], 45, 7); },
+    rain: function () { return cloudShape('#c3d2e8', -7) + rainDrops([25, 34, 43], 43, 11); },
+    snow: function () {
+      return cloudShape('#d3dff2', -7) +
+        '<circle cx="25" cy="49" r="3.2" fill="#eaf4ff"/><circle cx="34" cy="54" r="3.2" fill="#eaf4ff"/>' +
+        '<circle cx="43" cy="49" r="3.2" fill="#eaf4ff"/>';
+    },
+    thunder: function () {
+      return cloudShape('#b6c5db', -7) +
+        '<polygon points="34,36 44,36 37,48 45,48 28,62 33,50 26,50" fill="#ffd24a"/>';
+    },
+    unknown: function () { return cloudShape('#9db0cc', -5) + cloudShape('#d3dff2', 7); }
+  };
+  function iconShapes(cond) { return (ICONS[cond] || ICONS.unknown)(); }
+  function iconSVG(cond) {
+    return '<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">' + iconShapes(cond) + '</svg>';
+  }
 
   /* ---------- XHR JSON yardımcısı (fetch() iOS 10.3+) ---------- */
   function xhrJSON(url, cb) {
@@ -714,14 +787,13 @@
     return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
   var UI_FONT = '-apple-system, Helvetica Neue, Helvetica, Arial, sans-serif';
-  var EMOJI_FONT = 'AppleColorEmoji, Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji, sans-serif';
-  function svgText(cx, y, fs, fill, str, weight, font) {
+  function svgText(cx, y, fs, fill, str, weight) {
     return '<text x="' + r1(cx) + '" y="' + r1(y) + '" font-size="' + r1(fs) + '" fill="' + fill +
-      '" font-weight="' + weight + '" text-anchor="middle" font-family="' + (font || UI_FONT) + '">' +
+      '" font-weight="' + weight + '" text-anchor="middle" font-family="' + UI_FONT + '">' +
       esc(str) + '</text>';
   }
-  /* Emoji, iOS'ta yalnızca AppleColorEmoji ile ölçeklendiği için ayrı sarmalayıcı */
-  function emo(c) { return '<span class="emo">' + emoji(c) + '</span>'; }
+  /* Tahmin satırında sembol: SVG'yi satır içi 1em kutuya yerleştirir */
+  function emo(c) { return '<span class="emo">' + iconSVG(c) + '</span>'; }
   /* Catmull-Rom → kübik bezier: yumuşak sıcaklık eğrisi */
   function smoothPath(p) {
     if (p.length < 2) { return ''; }
@@ -801,12 +873,14 @@
              '" fill="#ffffff" stroke="#8fe3d8" stroke-width="' + Math.max(1, H * 0.006) + '"/>');
 
     var labels = stripLabels(items);
-    var tempFont = H * 0.125 * s, emojiFont = H * 0.17 * s;
+    var tempFont = H * 0.125 * s;
     var kuvvetFont = H * 0.088 * s, saatFont = H * 0.105 * s;
+    var iconSize = H * 0.20 * s, iconScale = Math.round(iconSize / 64 * 10000) / 10000;
     for (i = 0; i < N; i++) {
       var cx = colW * (i + 0.5), it = items[i];
       out.push(svgText(cx, pts[i][1] - H * 0.04, tempFont, '#c9d2e3', Math.round(it.temp) + '°', 800));
-      out.push(svgText(cx, H * 0.56, emojiFont, '#ffffff', emoji(it.cond), 400, EMOJI_FONT));
+      out.push('<g transform="translate(' + r1(cx - iconSize / 2) + ',' + r1(H * 0.47) +
+               ') scale(' + iconScale + ')">' + iconShapes(it.cond) + '</g>');
       out.push(svgText(cx, H * 0.80, kuvvetFont, '#c9d2e3', beaufortLabel(it.wind), 700));
       out.push(svgText(cx, H * 0.96, saatFont, i === 0 ? '#ffffff' : '#dfe6f2', labels[i], 800));
     }
@@ -817,7 +891,7 @@
   /* ---------- çizim ---------- */
   function render(snap) {
     $('city').textContent = snap.name;
-    $('icon').textContent = emoji(snap.cond);
+    $('icon').innerHTML = iconSVG(snap.cond);
     $('temp').textContent = Math.round(snap.temp) + '°C';
     lastHourly = snap.hourly || [];
     renderStrip(lastHourly);
@@ -835,7 +909,7 @@
     $('forecast').innerHTML = rows.join('&nbsp;&nbsp;&nbsp;');
 
     var now = new Date();
-    setStatus('v8 · Kaynak: ' + snap.source + ' · güncellendi ' +
+    setStatus('v9 · Kaynak: ' + snap.source + ' · güncellendi ' +
               pad2(now.getHours()) + ':' + pad2(now.getMinutes()) + ':' + pad2(now.getSeconds()));
 
     fitTexts();
@@ -1035,7 +1109,7 @@
     var t = $('tMain');
     if (t && t.textContent === '--:--') {
       showDiag('Saat güncellenmiyor. Sayfa Safari önbelleğinden gelmiş olabilir; ' +
-               'geçmişi temizleyip yeniden yükleyin ya da adresin sonuna ?v=8 ekleyin.');
+               'geçmişi temizleyip yeniden yükleyin ya da adresin sonuna ?v=9 ekleyin.');
     }
   }, 3000);
 
