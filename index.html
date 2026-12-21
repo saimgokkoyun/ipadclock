@@ -164,6 +164,15 @@
     max-width: 60%;
     margin-right: 1.2rem;
   }
+  /* Bitcoin (USD) fiyatı: şehir yazısıyla aynı boyutta, sarı. */
+  #btc {
+    display: inline-block;
+    font-size: 4rem;
+    font-weight: 800;
+    color: #ffd24a;
+    white-space: nowrap;
+    margin-right: 1.2rem;
+  }
   #statusRow {
     display: -webkit-flex;
     display: flex;
@@ -349,7 +358,8 @@
       <div id="forecast"></div>
       <div id="statusRow">
         <span id="city">Hava durumu yükleniyor…</span>
-        <span id="status">v9</span>
+        <span id="btc">BTC …</span>
+        <span id="status">v10</span>
       </div>
       <div id="buttons">
         <button id="btnRefresh" type="button">Yenile</button>
@@ -772,6 +782,33 @@
     return out;
   }
 
+  /* ---------- Bitcoin (USD) fiyatı: 15 dakikada bir ---------- */
+  /* Fiyatı binlik ayraçlı yazar: 92345 → $92.345 */
+  function fmtUsd(v) {
+    var s = String(Math.round(v)), out = '', c = 0;
+    for (var i = s.length - 1; i >= 0; i--) {
+      out = s.charAt(i) + out; c++;
+      if (c % 3 === 0 && i > 0) { out = '.' + out; }
+    }
+    return '$' + out;
+  }
+  function renderBtc(v) {
+    var el = $('btc');
+    if (el) { el.textContent = 'BTC ' + fmtUsd(v); }
+  }
+  function fetchBtc() {
+    /* Önce Coinbase (basit ve CORS açık), yedek CoinGecko. */
+    xhrJSON('https://api.coinbase.com/v2/prices/BTC-USD/spot', function (err, json) {
+      var amt = json && json.data ? num(json.data.amount) : 0;
+      if (!err && amt > 0) { renderBtc(amt); return; }
+      xhrJSON('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd',
+        function (e2, j2) {
+          var v = j2 && j2.bitcoin ? num(j2.bitcoin.usd) : 0;
+          if (!e2 && v > 0) { renderBtc(v); }
+        });
+    });
+  }
+
   /* ---------- 24 saatlik grafik şerit ---------- */
   /* Beaufort rüzgar kuvveti (km/sa eşikleri) */
   var BF_LIMIT = [1, 6, 12, 20, 29, 39, 50, 62, 75, 89, 103, 118];
@@ -909,7 +946,7 @@
     $('forecast').innerHTML = rows.join('&nbsp;&nbsp;&nbsp;');
 
     var now = new Date();
-    setStatus('v9 · Kaynak: ' + snap.source + ' · güncellendi ' +
+    setStatus('v10 · Kaynak: ' + snap.source + ' · güncellendi ' +
               pad2(now.getHours()) + ':' + pad2(now.getMinutes()) + ':' + pad2(now.getSeconds()));
 
     fitTexts();
@@ -1045,6 +1082,8 @@
   tickClock();
   setInterval(tickClock, 1000);
   setInterval(refresh, 900000);   // hava durumu 15 dakikada bir
+  fetchBtc();
+  setInterval(fetchBtc, 900000);  // bitcoin fiyatı 15 dakikada bir
 
   $('btnRefresh').addEventListener('click', refresh);
   $('btnLoc').addEventListener('click', useMyLocation);
@@ -1109,7 +1148,7 @@
     var t = $('tMain');
     if (t && t.textContent === '--:--') {
       showDiag('Saat güncellenmiyor. Sayfa Safari önbelleğinden gelmiş olabilir; ' +
-               'geçmişi temizleyip yeniden yükleyin ya da adresin sonuna ?v=9 ekleyin.');
+               'geçmişi temizleyip yeniden yükleyin ya da adresin sonuna ?v=10 ekleyin.');
     }
   }, 3000);
 
