@@ -385,10 +385,11 @@
   /* ---------- kalıcı ayarlar ---------- */
   var KEYS = {
     city: 'cw_city', lat: 'cw_lat', lon: 'cw_lon',
-    scale: 'cw_scale', cfg: 'cw_cfg_v2'
+    scale: 'cw_scale', cfg: 'cw_cfg_v2', bottom: 'cw_bottom'
   };
   var settings = { city: 'Ankara', lat: 39.9334, lon: 32.8597 };
-  var layout = { scale: 1 };
+  /* layout.bottom: alt bölümün ekran yüksekliğine oranı (panelden ayarlanır) */
+  var layout = { scale: 1, bottom: 0.42 };
 
   /* Öğe başına varsayılan taban boyut (rem) ve ayar (çarpan + konum kayması, vmin) */
   var BASE = { time: 26, date: 9, icon: 18, temp: 18, city: 4, condition: 3, details: 2.6, forecast: 5, status: 2 };
