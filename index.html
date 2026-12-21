@@ -52,8 +52,8 @@
 
   /* --- Üst bölüm: ekranın 2/3'ü, ortadan ikiye bölünmüş --- */
   #top {
-    -webkit-flex: 2 1 0;
-    flex: 2 1 0;
+    -webkit-flex: 58 1 0;
+    flex: 58 1 0;
     min-height: 0;
     display: -webkit-flex;
     display: flex;
@@ -110,12 +110,26 @@
     white-space: nowrap;
   }
   #temp { display: inline-block; font-size: 18rem; font-weight: 800; }
-  #icon { display: inline-block; font-size: 18rem; font-weight: 400; margin-top: 0.04em; }
+  /* iOS Safari'de emoji, normal yazı tipleriyle font-size'a göre BÜYÜMEZ (16px'i geçmez);
+     yalnızca "AppleColorEmoji" yazı tipiyle büyür. Bu yüzden emoji öğelerinde bu aile
+     kullanılır; aksi halde boyut düğmesi kutuyu büyütür ama sembol aynı kalır (kayıyor gibi görünür). */
+  #icon {
+    display: inline-block;
+    font-size: 18rem;
+    font-weight: 400;
+    margin-top: 0.04em;
+    font-family: AppleColorEmoji, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  }
+  .emo {
+    display: inline-block;
+    font-weight: 400;
+    font-family: AppleColorEmoji, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  }
 
-  /* --- Alt bölüm: kalan 1/3, diğer bilgiler --- */
+  /* --- Alt bölüm: diğer bilgiler (yükseklik oranı panelden ayarlanır) --- */
   #bottom {
-    -webkit-flex: 1 1 0;
-    flex: 1 1 0;
+    -webkit-flex: 42 1 0;
+    flex: 42 1 0;
     min-height: 0;
     display: -webkit-flex;
     display: flex;
@@ -141,7 +155,16 @@
     text-overflow: ellipsis;
     max-width: 100%;
   }
-  #condition { display: block; width: 100%; color: #5cb3ff; font-size: 3rem; font-weight: 700; margin-top: 0.4rem; line-height: 1.4; }
+  /* 24 saatlik grafik şerit (SVG ile çizilir; yüksekliği JS hesaplar) */
+  #condition {
+    display: block;
+    width: 100%;
+    -webkit-flex: 0 0 auto;
+    flex: 0 0 auto;
+    margin-top: 0.6rem;
+  }
+  #condition svg { display: block; width: 100%; height: 100%; }
+  .stripEmpty { color: #5cb3ff; font-size: 3rem; font-weight: 700; }
   #details { display: block; color: #c3cfe2; font-size: 2.6rem; font-weight: 700; margin-top: 0.4rem; line-height: 1.35; }
   #forecast { display: block; color: #e2e9f5; font-size: 5rem; font-weight: 700; margin-top: 0.4rem; line-height: 1.25; }
   #status { display: block; color: #8f9db5; font-size: 2rem; font-weight: 600; margin-top: 0.4rem; }
@@ -260,7 +283,7 @@
   .pbtn:active { background: rgba(255, 255, 255, 0.26); }
   .pbtn.wide { -webkit-flex: 1 1 0; flex: 1 1 0; font-size: 2.4rem; padding: 1.2rem; }
   .pbtn.wide:first-child { margin-right: 1rem; }
-  #sizeVal, #posYVal, #posXVal, #allVal { min-width: 9rem; text-align: center; font-weight: 800; color: #5cb3ff; }
+  #sizeVal, #posYVal, #posXVal, #allVal, #bottomVal { min-width: 9rem; text-align: center; font-weight: 800; color: #5cb3ff; }
 
   /* --- iOS 9 Safari tam ekran ipucu (yalnız ana ekrandan açılmadıysa) --- */
   #hint, #diag {
@@ -302,10 +325,10 @@
 
     <section id="bottom">
       <div id="city">Hava durumu yükleniyor…</div>
-      <div id="condition">—</div>
+      <div id="condition"></div>
       <div id="details"></div>
       <div id="forecast"></div>
-      <div id="status">v6</div>
+      <div id="status">v8</div>
       <div id="buttons">
         <button id="btnRefresh" type="button">Yenile</button>
         <button id="btnLoc" type="button">Konumum</button>
@@ -352,6 +375,12 @@
       <button class="pbtn" data-act="all-" type="button">−</button>
       <span id="allVal">100%</span>
       <button class="pbtn" data-act="all+" type="button">+</button>
+    </div>
+    <div class="prow">
+      <span class="plabel">Alt bölüm yüksekliği</span>
+      <button class="pbtn" data-act="bot-" type="button">−</button>
+      <span id="bottomVal">42%</span>
+      <button class="pbtn" data-act="bot+" type="button">+</button>
     </div>
     <div class="prow">
       <button class="pbtn wide" data-act="resetEl" type="button">Bu öğeyi sıfırla</button>
@@ -402,6 +431,7 @@
     for (var k in ELEMS) { cfg[k] = { size: 1, dx: 0, dy: 0 }; }
   })();
   var sel = 'time';
+  var lastHourly = [];   /* son alınan 24 saatlik veri (şerit yeniden çizimi için) */
 
   function lsGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { window.localStorage.setItem(k, v); } catch (e) {} }
@@ -417,6 +447,7 @@
     var la = lsGet(KEYS.lat); if (la) { settings.lat = parseFloat(la); }
     var lo = lsGet(KEYS.lon); if (lo) { settings.lon = parseFloat(lo); }
     var s = lsGet(KEYS.scale); if (s) { layout.scale = clamp(parseFloat(s) || 1, 0.6, 1.5); }
+    var bo = lsGet(KEYS.bottom); if (bo) { layout.bottom = clamp(parseFloat(bo) || 0.42, 0.2, 0.65); }
     var raw = lsGet(KEYS.cfg);
     if (raw) {
       var o = null; try { o = JSON.parse(raw); } catch (e) { o = null; }
@@ -438,6 +469,7 @@
   }
   function saveCfg() {
     lsSet(KEYS.scale, String(layout.scale));
+    lsSet(KEYS.bottom, String(layout.bottom));
     try { lsSet(KEYS.cfg, JSON.stringify(cfg)); } catch (e) {}
   }
 
@@ -447,13 +479,15 @@
 
   /* Tarih: gün adı + ayın kaçı (ay ve yıl yok) */
   function formatDate(d) { return DAYS[d.getDay()] + ' ' + d.getDate(); }
+  function parseISODate(iso) {
+    var p = String(iso || '').split('-');
+    if (p.length !== 3) { return null; }
+    var d = new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10));
+    return isNaN(d.getTime()) ? null : d;
+  }
   function shortDayFromISO(iso) {
-    var parts = (iso || '').split('-');
-    if (parts.length === 3) {
-      var d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
-      if (!isNaN(d.getTime())) { return DAYS_SHORT[d.getDay()]; }
-    }
-    return iso || '';
+    var d = parseISODate(iso);
+    return d ? DAYS_SHORT[d.getDay()] : (iso || '');
   }
 
   /* ---------- hava durumu kodu eşlemesi ---------- */
@@ -522,12 +556,14 @@
     setStatus('Hava durumu güncelleniyor…');
     var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lon +
       '&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,pressure_msl' +
-      '&hourly=temperature_2m,weather_code' +
+      '&hourly=temperature_2m,weather_code,wind_speed_10m' +
       '&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=4';
     xhrJSON(url, function (err, json) {
       var cur = json && json.current;
       if (err || !cur) { fetchBackup(lat, lon, name, err); return; }
       var cond = wmoToCond(num(cur.weather_code));
+      var hourly = hourlyOpenMeteo(json.hourly);
+      if (hourly.length) { hourly[0].temp = num(cur.temperature_2m); }
       render({
         name: name || 'Bilinmiyor',
         temp: num(cur.temperature_2m),
@@ -537,7 +573,7 @@
         pressure: num(cur.pressure_msl),
         cond: cond,
         text: desc(cond),
-        hourly: hourlyOpenMeteo(json.hourly),
+        hourly: hourly,
         forecast: forecastOpenMeteo(json.daily),
         source: 'Open-Meteo'
       });
@@ -559,8 +595,11 @@
       var d = new Date(String(h.time[j]).replace(' ', 'T'));
       out.push({
         hour: d.getHours(),
+        day: d.getDate(),
+        month: d.getMonth() + 1,
         cond: wmoToCond(num(h.weather_code[j])),
-        temp: num(h.temperature_2m[j])
+        temp: num(h.temperature_2m[j]),
+        wind: h.wind_speed_10m ? num(h.wind_speed_10m[j]) : NaN
       });
     }
     return out;
@@ -595,6 +634,8 @@
         area = json.nearest_area[0].areaName[0].value;
       }
       var cond = wwoToCond(num(cur.weatherCode));
+      var hourly = hourlyWttr(json.weather);
+      if (hourly.length) { hourly[0].temp = num(cur.temp_C); }
       render({
         name: area || 'Bilinmiyor',
         temp: num(cur.temp_C),
@@ -604,7 +645,7 @@
         pressure: num(cur.pressure),
         cond: cond,
         text: desc(cond),
-        hourly: hourlyWttr(json.weather),
+        hourly: hourly,
         forecast: forecastWttr(json.weather),
         source: 'wttr.in (yedek)'
       });
@@ -616,11 +657,14 @@
     var out = [], flat = [];
     if (!days) { return out; }
     for (var d = 0; d < days.length; d++) {
+      var dd = parseISODate(days[d].date);
       var hrs = days[d].hourly || [];
       for (var k = 0; k < hrs.length; k++) {
         flat.push({
           dayIndex: d, min: num(hrs[k].time),
-          cond: wwoToCond(num(hrs[k].weatherCode)), temp: num(hrs[k].tempC)
+          day: dd ? dd.getDate() : 0, month: dd ? dd.getMonth() + 1 : 0,
+          cond: wwoToCond(num(hrs[k].weatherCode)), temp: num(hrs[k].tempC),
+          wind: num(hrs[k].windspeedKmph)
         });
       }
     }
@@ -630,7 +674,10 @@
       if (flat[i].dayIndex === 0 && Math.floor(flat[i].min / 60) <= nowHour) { start = i; }
     }
     for (var j = start; j < flat.length && out.length < 8; j++) {
-      out.push({ hour: Math.floor(flat[j].min / 60), cond: flat[j].cond, temp: flat[j].temp });
+      out.push({
+        hour: Math.floor(flat[j].min / 60), day: flat[j].day, month: flat[j].month,
+        cond: flat[j].cond, temp: flat[j].temp, wind: flat[j].wind
+      });
     }
     return out;
   }
@@ -652,15 +699,119 @@
     return out;
   }
 
-  /* ---------- 24 saatlik özet satırı (saat + sembol + derece) ---------- */
-  function hourlyLine(items) {
-    if (!items || !items.length) { return '24 saatlik özet alınamadı'; }
-    var parts = [];
-    for (var i = 0; i < items.length; i++) {
-      parts.push(pad2(items[i].hour) + '&nbsp;' + emoji(items[i].cond) + '&nbsp;' +
-                 Math.round(items[i].temp) + '°');
+  /* ---------- 24 saatlik grafik şerit ---------- */
+  /* Beaufort rüzgar kuvveti (km/sa eşikleri) */
+  var BF_LIMIT = [1, 6, 12, 20, 29, 39, 50, 62, 75, 89, 103, 118];
+  function beaufortLabel(kmh) {
+    if (kmh === null || kmh === undefined || isNaN(kmh)) { return ''; }
+    var b = 0;
+    for (var i = 0; i < BF_LIMIT.length; i++) { if (kmh >= BF_LIMIT[i]) { b = i + 1; } }
+    return b + '. kuvvet';
+  }
+
+  function r1(v) { return Math.round(v * 10) / 10; }
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  var UI_FONT = '-apple-system, Helvetica Neue, Helvetica, Arial, sans-serif';
+  var EMOJI_FONT = 'AppleColorEmoji, Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji, sans-serif';
+  function svgText(cx, y, fs, fill, str, weight, font) {
+    return '<text x="' + r1(cx) + '" y="' + r1(y) + '" font-size="' + r1(fs) + '" fill="' + fill +
+      '" font-weight="' + weight + '" text-anchor="middle" font-family="' + (font || UI_FONT) + '">' +
+      esc(str) + '</text>';
+  }
+  /* Emoji, iOS'ta yalnızca AppleColorEmoji ile ölçeklendiği için ayrı sarmalayıcı */
+  function emo(c) { return '<span class="emo">' + emoji(c) + '</span>'; }
+  /* Catmull-Rom → kübik bezier: yumuşak sıcaklık eğrisi */
+  function smoothPath(p) {
+    if (p.length < 2) { return ''; }
+    var d = 'M' + r1(p[0][0]) + ' ' + r1(p[0][1]);
+    for (var i = 0; i < p.length - 1; i++) {
+      var p0 = p[i > 0 ? i - 1 : 0], p1 = p[i];
+      var p2 = p[i + 1];
+      var p3 = p[i + 2 < p.length ? i + 2 : p.length - 1];
+      d += ' C' + r1(p1[0] + (p2[0] - p0[0]) / 6) + ' ' + r1(p1[1] + (p2[1] - p0[1]) / 6) +
+           ' ' + r1(p2[0] - (p3[0] - p1[0]) / 6) + ' ' + r1(p2[1] - (p3[1] - p1[1]) / 6) +
+           ' ' + r1(p2[0]) + ' ' + r1(p2[1]);
     }
-    return parts.join('&nbsp;&nbsp;·&nbsp;&nbsp;');
+    return d;
+  }
+  /* Alt eksen etiketleri: ilk sütun "Şimdi", gün değişiminde "GG/AA", diğerleri "SS:00" */
+  function stripLabels(items) {
+    var labels = [], prevDay = null;
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (i === 0) { labels.push('Şimdi'); }
+      else if (prevDay !== null && it.day !== prevDay) { labels.push(pad2(it.day) + '/' + pad2(it.month)); }
+      else { labels.push(pad2(it.hour) + ':00'); }
+      prevDay = it.day;
+    }
+    return labels;
+  }
+  /* Şeride kalan dikey alan (alt bölümdeki diğer öğeler düşülerek) */
+  function availStripHeight() {
+    var b = $('bottom'), box = $('condition');
+    if (!b || !box) { return 0; }
+    var kids = b.children, used = 0, hide = document.body.classList.contains('hideui');
+    for (var i = 0; i < kids.length; i++) {
+      var el = kids[i];
+      if (el === box) { continue; }
+      if (hide && el.id === 'buttons') { continue; }
+      used += el.offsetHeight;
+      var cs = getComputedStyle(el);
+      used += (parseFloat(cs.marginTop) || 0);
+    }
+    return b.clientHeight - used - 8;
+  }
+  function renderStrip(items) {
+    var box = $('condition');
+    if (!box) { return; }
+    if (!items || !items.length) { box.style.height = ''; box.innerHTML = ''; return; }
+    var W = box.clientWidth;
+    if (W <= 0) { return; }
+
+    var avail = availStripHeight();
+    var H = 0.26 * W;
+    if (avail > 0 && avail < H) { H = avail; }
+    if (H < 60) { H = 60; }
+    H = Math.round(H);
+    box.style.height = H + 'px';
+
+    var N = items.length, colW = W / N, s = cfg.condition.size, i;
+    var temps = [];
+    for (i = 0; i < N; i++) { temps.push(items[i].temp); }
+    var tmin = Math.min.apply(null, temps), tmax = Math.max.apply(null, temps);
+    if (tmax - tmin < 1) { tmax = tmin + 1; }
+    var yTop = H * 0.30, yBot = H * 0.45;
+
+    var pts = [];
+    for (i = 0; i < N; i++) {
+      pts.push([colW * (i + 0.5), yBot - (items[i].temp - tmin) * (yBot - yTop) / (tmax - tmin)]);
+    }
+
+    var out = [];
+    out.push('<svg viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg">');
+    out.push('<path d="' + smoothPath(pts) + '" fill="none" stroke="#8fe3d8" stroke-width="' +
+             Math.max(2, H * 0.015) + '" stroke-linecap="round" stroke-linejoin="round"/>');
+    var x0 = pts[0][0], y0 = pts[0][1];
+    out.push('<line x1="' + r1(x0) + '" y1="' + r1(y0 + H * 0.03) + '" x2="' + r1(x0) + '" y2="' +
+             r1(H * 0.54) + '" stroke="#ffffff" stroke-width="' + Math.max(1, H * 0.006) +
+             '" stroke-dasharray="' + r1(H * 0.02) + ' ' + r1(H * 0.03) + '" opacity="0.85"/>');
+    out.push('<circle cx="' + r1(x0) + '" cy="' + r1(y0) + '" r="' + r1(H * 0.026) +
+             '" fill="#ffffff" stroke="#8fe3d8" stroke-width="' + Math.max(1, H * 0.006) + '"/>');
+
+    var labels = stripLabels(items);
+    var tempFont = H * 0.125 * s, emojiFont = H * 0.17 * s;
+    var kuvvetFont = H * 0.088 * s, saatFont = H * 0.105 * s;
+    for (i = 0; i < N; i++) {
+      var cx = colW * (i + 0.5), it = items[i];
+      out.push(svgText(cx, pts[i][1] - H * 0.04, tempFont, '#c9d2e3', Math.round(it.temp) + '°', 800));
+      out.push(svgText(cx, H * 0.56, emojiFont, '#ffffff', emoji(it.cond), 400, EMOJI_FONT));
+      out.push(svgText(cx, H * 0.80, kuvvetFont, '#c9d2e3', beaufortLabel(it.wind), 700));
+      out.push(svgText(cx, H * 0.96, saatFont, i === 0 ? '#ffffff' : '#dfe6f2', labels[i], 800));
+    }
+    out.push('</svg>');
+    box.innerHTML = out.join('');
   }
 
   /* ---------- çizim ---------- */
@@ -668,7 +819,8 @@
     $('city').textContent = snap.name;
     $('icon').textContent = emoji(snap.cond);
     $('temp').textContent = Math.round(snap.temp) + '°C';
-    $('condition').innerHTML = hourlyLine(snap.hourly);
+    lastHourly = snap.hourly || [];
+    renderStrip(lastHourly);
     $('details').innerHTML =
       'Hissedilen ' + Math.round(snap.feels) + '°&nbsp; · &nbsp;Nem ' + Math.round(snap.humidity) +
       '%&nbsp; · &nbsp;Rüzgar ' + Math.round(snap.wind) + ' km/sa&nbsp; · &nbsp;Basınç ' +
@@ -677,13 +829,13 @@
     var rows = [];
     for (var i = 0; i < snap.forecast.length; i++) {
       var f = snap.forecast[i];
-      rows.push(f.day + '&nbsp;' + emoji(f.cond) + '&nbsp;' +
+      rows.push(f.day + '&nbsp;' + emo(f.cond) + '&nbsp;' +
                 Math.round(f.max) + '°/' + Math.round(f.min) + '°');
     }
     $('forecast').innerHTML = rows.join('&nbsp;&nbsp;&nbsp;');
 
     var now = new Date();
-    setStatus('v6 · Kaynak: ' + snap.source + ' · güncellendi ' +
+    setStatus('v8 · Kaynak: ' + snap.source + ' · güncellendi ' +
               pad2(now.getHours()) + ':' + pad2(now.getMinutes()) + ':' + pad2(now.getSeconds()));
 
     fitTexts();
@@ -743,11 +895,23 @@
     fitWx();
   }
 
+  /* Üst / alt bölümün yükseklik oranını uygula */
+  function applyLayout() {
+    var t = $('top'), b = $('bottom');
+    if (!t || !b) { return; }
+    var bf = clamp(layout.bottom, 0.2, 0.65);
+    var tb = Math.round((1 - bf) * 1000), bb = Math.round(bf * 1000);
+    t.style.webkitFlexGrow = String(tb); t.style.flexGrow = String(tb);
+    b.style.webkitFlexGrow = String(bb); b.style.flexGrow = String(bb);
+  }
+
   function applyAll() {
     document.documentElement.style.fontSize = layout.scale + 'vmin';
+    applyLayout();
     for (var k in ELEMS) { applyElement(k); }
     fitTexts();
     updatePanel();
+    renderStrip(lastHourly);
   }
 
   function updatePanel() {
@@ -755,6 +919,7 @@
     var yv = $('posYVal'); if (yv) { yv.textContent = cfg[sel].dy; }
     var xv = $('posXVal'); if (xv) { xv.textContent = cfg[sel].dx; }
     var av = $('allVal'); if (av) { av.textContent = Math.round(layout.scale * 100) + '%'; }
+    var bv = $('bottomVal'); if (bv) { bv.textContent = Math.round(layout.bottom * 100) + '%'; }
     var chips = document.querySelectorAll('#chips .chip');
     for (var i = 0; i < chips.length; i++) {
       var on = chips[i].getAttribute('data-el') === sel;
@@ -800,6 +965,8 @@
 
   /* ---------- başlat ---------- */
   loadSettings();
+  /* Düğmeler varsayılan olarak gizli başlar; ekrana dokununca görünür. */
+  document.body.classList.add('hideui');
   applyAll();
   tickClock();
   setInterval(tickClock, 1000);
@@ -836,9 +1003,12 @@
     else if (act === 'x-') { c.dx = clamp(c.dx - 2, -45, 45); }
     else if (act === 'all+') { layout.scale = clamp(+(layout.scale + 0.05).toFixed(2), 0.6, 1.5); }
     else if (act === 'all-') { layout.scale = clamp(+(layout.scale - 0.05).toFixed(2), 0.6, 1.5); }
+    else if (act === 'bot+') { layout.bottom = clamp(+(layout.bottom + 0.02).toFixed(2), 0.2, 0.65); }
+    else if (act === 'bot-') { layout.bottom = clamp(+(layout.bottom - 0.02).toFixed(2), 0.2, 0.65); }
     else if (act === 'resetEl') { c.size = 1; c.dx = 0; c.dy = 0; }
     else if (act === 'reset') {
       layout.scale = 1;
+      layout.bottom = 0.42;
       for (var k in ELEMS) { cfg[k] = { size: 1, dx: 0, dy: 0 }; }
     }
     else if (act === 'close') { $('panel').className = ''; return; }
@@ -865,12 +1035,14 @@
     var t = $('tMain');
     if (t && t.textContent === '--:--') {
       showDiag('Saat güncellenmiyor. Sayfa Safari önbelleğinden gelmiş olabilir; ' +
-               'geçmişi temizleyip yeniden yükleyin ya da adresin sonuna ?v=6 ekleyin.');
+               'geçmişi temizleyip yeniden yükleyin ya da adresin sonuna ?v=8 ekleyin.');
     }
   }, 3000);
 
-  window.addEventListener('resize', fitTexts);
-  window.addEventListener('orientationchange', function () { setTimeout(fitTexts, 250); });
+  window.addEventListener('resize', function () { fitTexts(); renderStrip(lastHourly); });
+  window.addEventListener('orientationchange', function () {
+    setTimeout(function () { fitTexts(); renderStrip(lastHourly); }, 250);
+  });
 
   /* ---------- dokununca alttaki düğmeleri gizle / tekrar dokununca göster ---------- */
   function isControl(n) {
@@ -891,6 +1063,8 @@
     if (!e.target || isControl(e.target)) { return; }
     var hidden = document.body.classList.toggle('hideui');
     if (hidden) { $('panel').className = ''; }   /* gizlerken paneli de kapat */
+    /* Düğmeler gizlenince şeride daha çok yer kalır; yeniden ölç. */
+    setTimeout(function () { renderStrip(lastHourly); }, 60);
   }
   document.addEventListener('click', onTap);
   document.addEventListener('touchend', onTap);
