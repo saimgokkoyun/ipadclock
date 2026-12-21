@@ -96,16 +96,21 @@
     text-align: center;
     white-space: nowrap;
   }
-  /* Sağ yarı: hava durumu sembolü ve derece.
-     Varsayılan olarak aynı boyutta; panelden ayrı ayrı ayarlanabilir.
-     (transform sadece inline-block/replaced öğelerde çalıştığı için inline-block şart.) */
+  /* Sağ yarı: derece ÜSTTE, hava durumu sembolü ALTINDA (dikey).
+     Böylece her biri yarım genişliği tek başına kullanır ve panelden
+     ayrı ayrı, gerçekten ayarlanabilir (aynı satırdayken biri diğerini eziyordu). */
   #wxBig {
-    display: inline-block;
+    display: -webkit-flex;
+    display: flex;
+    -webkit-flex-direction: column;
+    flex-direction: column;
+    -webkit-align-items: center;
+    align-items: center;
     line-height: 1;
     white-space: nowrap;
   }
-  #icon { display: inline-block; font-size: 18rem; font-weight: 400; margin-right: 0.06em; vertical-align: middle; }
-  #temp { display: inline-block; font-size: 18rem; font-weight: 800; vertical-align: middle; }
+  #temp { display: inline-block; font-size: 18rem; font-weight: 800; }
+  #icon { display: inline-block; font-size: 18rem; font-weight: 400; margin-top: 0.04em; }
 
   /* --- Alt bölüm: kalan 1/3, diğer bilgiler --- */
   #bottom {
@@ -136,7 +141,7 @@
     text-overflow: ellipsis;
     max-width: 100%;
   }
-  #condition { display: inline-block; color: #5cb3ff; font-size: 3rem; font-weight: 700; margin-top: 0.4rem; }
+  #condition { display: block; width: 100%; color: #5cb3ff; font-size: 3rem; font-weight: 700; margin-top: 0.4rem; line-height: 1.4; }
   #details { display: block; color: #c3cfe2; font-size: 2.6rem; font-weight: 700; margin-top: 0.4rem; line-height: 1.35; }
   #forecast { display: block; color: #e2e9f5; font-size: 5rem; font-weight: 700; margin-top: 0.4rem; line-height: 1.25; }
   #status { display: block; color: #8f9db5; font-size: 2rem; font-weight: 600; margin-top: 0.4rem; }
@@ -291,7 +296,7 @@
         <div id="date">&nbsp;</div>
       </div>
       <div id="topRight">
-        <span id="wxBig"><span id="icon">🌡</span><span id="temp">--°C</span></span>
+        <span id="wxBig"><span id="temp">--°C</span><span id="icon">🌡</span></span>
       </div>
     </section>
 
@@ -300,7 +305,7 @@
       <div id="condition">—</div>
       <div id="details"></div>
       <div id="forecast"></div>
-      <div id="status">v5</div>
+      <div id="status">v6</div>
       <div id="buttons">
         <button id="btnRefresh" type="button">Yenile</button>
         <button id="btnLoc" type="button">Konumum</button>
@@ -319,7 +324,7 @@
       <button class="chip" data-el="icon" type="button">Sembol</button>
       <button class="chip" data-el="temp" type="button">Derece</button>
       <button class="chip" data-el="city" type="button">Şehir</button>
-      <button class="chip" data-el="condition" type="button">Durum</button>
+      <button class="chip" data-el="condition" type="button">24 saat</button>
       <button class="chip" data-el="details" type="button">Detay</button>
       <button class="chip" data-el="forecast" type="button">Tahmin</button>
       <button class="chip" data-el="status" type="button">Kaynak</button>
@@ -516,6 +521,7 @@
     setStatus('Hava durumu güncelleniyor…');
     var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lon +
       '&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,pressure_msl' +
+      '&hourly=temperature_2m,weather_code' +
       '&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=4';
     xhrJSON(url, function (err, json) {
       var cur = json && json.current;
@@ -530,10 +536,33 @@
         pressure: num(cur.pressure_msl),
         cond: cond,
         text: desc(cond),
+        hourly: hourlyOpenMeteo(json.hourly),
         forecast: forecastOpenMeteo(json.daily),
         source: 'Open-Meteo'
       });
     });
+  }
+
+  /* 24 saatlik özet: şimdiki saatten başlayıp 3 saatte bir (8 nokta). */
+  function hourlyOpenMeteo(h) {
+    var out = [];
+    if (!h || !h.time) { return out; }
+    var now = new Date().getTime();
+    var start = -1;
+    for (var i = 0; i < h.time.length; i++) {
+      var t = new Date(String(h.time[i]).replace(' ', 'T')).getTime();
+      if (!isNaN(t) && t >= now - 1800000) { start = i; break; }
+    }
+    if (start < 0) { start = 0; }
+    for (var j = start; j < h.time.length && out.length < 8; j += 3) {
+      var d = new Date(String(h.time[j]).replace(' ', 'T'));
+      out.push({
+        hour: d.getHours(),
+        cond: wmoToCond(num(h.weather_code[j])),
+        temp: num(h.temperature_2m[j])
+      });
+    }
+    return out;
   }
 
   function forecastOpenMeteo(daily) {
@@ -574,10 +603,35 @@
         pressure: num(cur.pressure),
         cond: cond,
         text: desc(cond),
+        hourly: hourlyWttr(json.weather),
         forecast: forecastWttr(json.weather),
         source: 'wttr.in (yedek)'
       });
     });
+  }
+
+  /* wttr.in yedeğinden 24 saatlik özet (3 saatlik dilimler). */
+  function hourlyWttr(days) {
+    var out = [], flat = [];
+    if (!days) { return out; }
+    for (var d = 0; d < days.length; d++) {
+      var hrs = days[d].hourly || [];
+      for (var k = 0; k < hrs.length; k++) {
+        flat.push({
+          dayIndex: d, min: num(hrs[k].time),
+          cond: wwoToCond(num(hrs[k].weatherCode)), temp: num(hrs[k].tempC)
+        });
+      }
+    }
+    var nowHour = new Date().getHours();
+    var start = 0;
+    for (var i = 0; i < flat.length; i++) {
+      if (flat[i].dayIndex === 0 && Math.floor(flat[i].min / 60) <= nowHour) { start = i; }
+    }
+    for (var j = start; j < flat.length && out.length < 8; j++) {
+      out.push({ hour: Math.floor(flat[j].min / 60), cond: flat[j].cond, temp: flat[j].temp });
+    }
+    return out;
   }
 
   function forecastWttr(days) {
@@ -597,15 +651,27 @@
     return out;
   }
 
+  /* ---------- 24 saatlik özet satırı (saat + sembol + derece) ---------- */
+  function hourlyLine(items) {
+    if (!items || !items.length) { return '24 saatlik özet alınamadı'; }
+    var parts = [];
+    for (var i = 0; i < items.length; i++) {
+      parts.push(pad2(items[i].hour) + '&nbsp;' + emoji(items[i].cond) + '&nbsp;' +
+                 Math.round(items[i].temp) + '°');
+    }
+    return parts.join('&nbsp;&nbsp;·&nbsp;&nbsp;');
+  }
+
   /* ---------- çizim ---------- */
   function render(snap) {
     $('city').textContent = snap.name;
     $('icon').textContent = emoji(snap.cond);
     $('temp').textContent = Math.round(snap.temp) + '°C';
-    $('condition').textContent = snap.text + ' · hissedilen ' + Math.round(snap.feels) + '°';
+    $('condition').innerHTML = hourlyLine(snap.hourly);
     $('details').innerHTML =
-      'Nem ' + Math.round(snap.humidity) + '%&nbsp; · &nbsp;Rüzgar ' + Math.round(snap.wind) +
-      ' km/sa&nbsp; · &nbsp;Basınç ' + Math.round(snap.pressure) + ' hPa';
+      'Hissedilen ' + Math.round(snap.feels) + '°&nbsp; · &nbsp;Nem ' + Math.round(snap.humidity) +
+      '%&nbsp; · &nbsp;Rüzgar ' + Math.round(snap.wind) + ' km/sa&nbsp; · &nbsp;Basınç ' +
+      Math.round(snap.pressure) + ' hPa';
 
     var rows = [];
     for (var i = 0; i < snap.forecast.length; i++) {
@@ -616,7 +682,7 @@
     $('forecast').innerHTML = rows.join('&nbsp;&nbsp;&nbsp;');
 
     var now = new Date();
-    setStatus('v5 · Kaynak: ' + snap.source + ' · güncellendi ' +
+    setStatus('v6 · Kaynak: ' + snap.source + ' · güncellendi ' +
               pad2(now.getHours()) + ':' + pad2(now.getMinutes()) + ':' + pad2(now.getSeconds()));
 
     fitTexts();
@@ -652,38 +718,28 @@
     var px = parseFloat(getComputedStyle(el).fontSize) || 16;
     el.style.fontSize = Math.max(6, Math.floor(px * f)) + 'px';
   }
-  /* Sembol + derece aynı satırda, sağ yarının genişliğine sığmalı.
-     Panelden seçili olan öğe KORUNUR; yer açmak için diğeri küçültülür.
-     Böylece sembolü büyütünce gerçekten büyür (derece daralır), tersi de geçerli.
-     İkisi birlikte de sığmıyorsa ikisi orantılı küçülür. */
-  function fitWx(availW) {
-    var cont = $('wxBig'), ic = $('icon'), tp = $('temp');
-    if (!cont || !ic || !tp || availW <= 0) { return; }
-    applyElement('icon');
-    applyElement('temp');
-    if (cont.offsetWidth <= availW) { return; }
-
-    /* Seçili öğeyi koru, diğerini küçült. */
-    var keep = null, give = null;
-    if (sel === 'icon') { keep = ic; give = tp; }
-    else if (sel === 'temp') { keep = tp; give = ic; }
-    if (keep && give) {
-      var room = availW - keep.offsetWidth - 10;
-      if (room > 0 && give.offsetWidth > room) {
-        scaleFont(give, room / give.offsetWidth);
-        if (cont.offsetWidth <= availW) { return; }
-      }
+  /* Sağ yarıda derece üstte, sembol altta (dikey). Her öğe yarım GENİŞLİĞİ
+     tek başına kullanabildiği için boyutları birbirini ezmez; genişlikte ayrı
+     ayrı, yükseklikte ise ikisi birlikte sığdırılır. */
+  function fitWx() {
+    var tr = $('topRight'), cont = $('wxBig'), ic = $('icon'), tp = $('temp');
+    if (!tr || !cont || !ic || !tp) { return; }
+    var availW = tr.clientWidth - 4;
+    var availH = tr.clientHeight - 4;
+    if (availW <= 0) { return; }
+    fitOne('temp', availW);   /* her biri tek başına yarım genişliğe sığar */
+    fitOne('icon', availW);
+    var h = cont.offsetHeight;   /* ikisi birlikte yarım yüksekliğe sığmalı */
+    if (availH > 0 && h > availH && h > 0) {
+      var f = availH / h;
+      scaleFont(ic, f);
+      scaleFont(tp, f);
     }
-
-    /* Hâlâ sığmıyorsa ikisini birlikte küçült. */
-    var f = availW / cont.offsetWidth;
-    scaleFont(ic, f);
-    scaleFont(tp, f);
   }
   function fitTexts() {
-    var tl = $('topLeft'), tr = $('topRight');
+    var tl = $('topLeft');
     if (tl) { fitOne('time', tl.clientWidth - 4); }
-    if (tr) { fitWx(tr.clientWidth - 4); }
+    fitWx();
   }
 
   function applyAll() {
@@ -808,7 +864,7 @@
     var t = $('tMain');
     if (t && t.textContent === '--:--') {
       showDiag('Saat güncellenmiyor. Sayfa Safari önbelleğinden gelmiş olabilir; ' +
-               'geçmişi temizleyip yeniden yükleyin ya da adresin sonuna ?v=5 ekleyin.');
+               'geçmişi temizleyip yeniden yükleyin ya da adresin sonuna ?v=6 ekleyin.');
     }
   }, 3000);
 
