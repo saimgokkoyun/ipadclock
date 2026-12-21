@@ -165,6 +165,11 @@
   #buttons button:last-child { margin-right: 0; }
   #buttons button:active { background: rgba(255, 255, 255, 0.22); }
 
+  /* Ekrana dokununca alttaki düğmeler (ve Ayarla) gizlenir; boşalan yer
+     diğer bilgilere kalır. Tekrar dokununca geri gelir. */
+  body.hideui #buttons,
+  body.hideui #btnSettings { display: none; }
+
   /* --- Ayarla düğmesi ve paneli --- */
   #btnSettings {
     position: fixed;
@@ -295,7 +300,7 @@
       <div id="condition">—</div>
       <div id="details"></div>
       <div id="forecast"></div>
-      <div id="status">v4</div>
+      <div id="status">v5</div>
       <div id="buttons">
         <button id="btnRefresh" type="button">Yenile</button>
         <button id="btnLoc" type="button">Konumum</button>
@@ -611,7 +616,7 @@
     $('forecast').innerHTML = rows.join('&nbsp;&nbsp;&nbsp;');
 
     var now = new Date();
-    setStatus('v4 · Kaynak: ' + snap.source + ' · güncellendi ' +
+    setStatus('v5 · Kaynak: ' + snap.source + ' · güncellendi ' +
               pad2(now.getHours()) + ':' + pad2(now.getMinutes()) + ':' + pad2(now.getSeconds()));
 
     fitTexts();
@@ -643,21 +648,37 @@
     var w = el.offsetWidth;   // transform'dan bağımsız düzen genişliği
     if (w > availW && w > 0) { el.style.fontSize = Math.floor(px * availW / w) + 'px'; }
   }
-  /* Sembol + derece birlikte sığmalı; taşarsa ikisi orantılı küçülür.
-     İkisi ayrı ayrı boyut/konum ayarına sahiptir. */
+  function scaleFont(el, f) {
+    var px = parseFloat(getComputedStyle(el).fontSize) || 16;
+    el.style.fontSize = Math.max(6, Math.floor(px * f)) + 'px';
+  }
+  /* Sembol + derece aynı satırda, sağ yarının genişliğine sığmalı.
+     Panelden seçili olan öğe KORUNUR; yer açmak için diğeri küçültülür.
+     Böylece sembolü büyütünce gerçekten büyür (derece daralır), tersi de geçerli.
+     İkisi birlikte de sığmıyorsa ikisi orantılı küçülür. */
   function fitWx(availW) {
     var cont = $('wxBig'), ic = $('icon'), tp = $('temp');
     if (!cont || !ic || !tp || availW <= 0) { return; }
     applyElement('icon');
     applyElement('temp');
-    var w = cont.offsetWidth;
-    if (w > availW && w > 0) {
-      var f = availW / w;
-      var ipx = parseFloat(getComputedStyle(ic).fontSize) || 16;
-      var tpx = parseFloat(getComputedStyle(tp).fontSize) || 16;
-      ic.style.fontSize = Math.floor(ipx * f) + 'px';
-      tp.style.fontSize = Math.floor(tpx * f) + 'px';
+    if (cont.offsetWidth <= availW) { return; }
+
+    /* Seçili öğeyi koru, diğerini küçült. */
+    var keep = null, give = null;
+    if (sel === 'icon') { keep = ic; give = tp; }
+    else if (sel === 'temp') { keep = tp; give = ic; }
+    if (keep && give) {
+      var room = availW - keep.offsetWidth - 10;
+      if (room > 0 && give.offsetWidth > room) {
+        scaleFont(give, room / give.offsetWidth);
+        if (cont.offsetWidth <= availW) { return; }
+      }
     }
+
+    /* Hâlâ sığmıyorsa ikisini birlikte küçült. */
+    var f = availW / cont.offsetWidth;
+    scaleFont(ic, f);
+    scaleFont(tp, f);
   }
   function fitTexts() {
     var tl = $('topLeft'), tr = $('topRight');
@@ -787,12 +808,35 @@
     var t = $('tMain');
     if (t && t.textContent === '--:--') {
       showDiag('Saat güncellenmiyor. Sayfa Safari önbelleğinden gelmiş olabilir; ' +
-               'geçmişi temizleyip yeniden yükleyin ya da adresin sonuna ?v=4 ekleyin.');
+               'geçmişi temizleyip yeniden yükleyin ya da adresin sonuna ?v=5 ekleyin.');
     }
   }, 3000);
 
   window.addEventListener('resize', fitTexts);
   window.addEventListener('orientationchange', function () { setTimeout(fitTexts, 250); });
+
+  /* ---------- dokununca alttaki düğmeleri gizle / tekrar dokununca göster ---------- */
+  function isControl(n) {
+    while (n && n !== document) {
+      if (n.id === 'panel' || n.id === 'buttons' || n.id === 'btnSettings' ||
+          n.id === 'hint' || n.id === 'diag') { return true; }
+      if (n.className && typeof n.className === 'string' &&
+          n.className.indexOf('chip') >= 0) { return true; }
+      n = n.parentNode;
+    }
+    return false;
+  }
+  var lastTap = 0;
+  function onTap(e) {
+    var now = new Date().getTime();
+    if (now - lastTap < 350) { return; }   /* aynı dokunuşu iki kez sayma */
+    lastTap = now;
+    if (!e.target || isControl(e.target)) { return; }
+    var hidden = document.body.classList.toggle('hideui');
+    if (hidden) { $('panel').className = ''; }   /* gizlerken paneli de kapat */
+  }
+  document.addEventListener('click', onTap);
+  document.addEventListener('touchend', onTap);
 
   refresh();
 })();
