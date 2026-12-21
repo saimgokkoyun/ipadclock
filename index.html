@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Saat ve Hava Durumu">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#0b1220">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<title>Saat ve Hava Durumu</title>
+<style>
+  /* 1rem = 1vmin (tüm ölçüler rem ile; Ayarla panelinden topluca veya öğe öğe ölçeklenir) */
+  html { font-size: 1vmin; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: #0b1220;
+    overflow: hidden;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: none;
+    text-size-adjust: none;
+    font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-weight: 700;
+    color: #fff;
+  }
+
+  #app {
+    position: absolute;
+    top: 0; right: 0; bottom: 0; left: 0;
+    overflow: hidden;
+    background: -webkit-linear-gradient(top, #0d1626 0%, #1a2438 100%);
+    background: linear-gradient(180deg, #0d1626 0%, #1a2438 100%);
+  }
+
+  /* Üst 2/3 + alt 1/3. */
+  #stage {
+    position: absolute;
+    top: 0; right: 0; bottom: 0; left: 0;
+    box-sizing: border-box;
+    padding: 1.4rem 2.4rem;
+    display: -webkit-flex;
+    display: flex;
+    -webkit-flex-direction: column;
+    flex-direction: column;
+  }
+
+  /* --- Üst bölüm: ekranın 2/3'ü, ortadan ikiye bölünmüş --- */
+  #top {
+    -webkit-flex: 2 1 0;
+    flex: 2 1 0;
+    min-height: 0;
+    display: -webkit-flex;
+    display: flex;
+    -webkit-flex-direction: row;
+    flex-direction: row;
+    -webkit-align-items: center;
+    align-items: center;
+  }
+  #topLeft, #topRight {
+    -webkit-flex: 1 1 0;
+    flex: 1 1 0;
+    min-width: 0;
+    display: -webkit-flex;
+    display: flex;
+    -webkit-flex-direction: column;
+    flex-direction: column;
+    -webkit-align-items: center;
+    align-items: center;
+    -webkit-justify-content: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  /* Sol yarı: saat ve altında gün adı + ayın kaçı */
+  #time {
+    display: inline-block;
+    font-size: 26rem;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+    -webkit-font-variant-numeric: tabular-nums;
+    font-variant-numeric: tabular-nums;
+  }
+  #date {
+    display: inline-block;
+    font-size: 9rem;
+    font-weight: 800;
+    color: #d7e0ef;
+    margin-top: 1rem;
+    text-align: center;
+    white-space: nowrap;
+  }
+  /* Sağ yarı: hava durumu sembolü ve derece.
+     Varsayılan olarak aynı boyutta; panelden ayrı ayrı ayarlanabilir.
+     (transform sadece inline-block/replaced öğelerde çalıştığı için inline-block şart.) */
+  #wxBig {
+    display: inline-block;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  #icon { display: inline-block; font-size: 18rem; font-weight: 400; margin-right: 0.06em; vertical-align: middle; }
+  #temp { display: inline-block; font-size: 18rem; font-weight: 800; vertical-align: middle; }
+
+  /* --- Alt bölüm: kalan 1/3, diğer bilgiler --- */
+  #bottom {
+    -webkit-flex: 1 1 0;
+    flex: 1 1 0;
+    min-height: 0;
+    display: -webkit-flex;
+    display: flex;
+    -webkit-flex-direction: column;
+    flex-direction: column;
+    -webkit-align-items: center;
+    align-items: center;
+    -webkit-justify-content: center;
+    justify-content: center;
+    text-align: center;
+    margin-top: 0.8rem;
+    padding-top: 0.8rem;
+    border-top: 2px solid rgba(255, 255, 255, 0.10);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  #city {
+    display: inline-block;
+    font-size: 4rem;
+    font-weight: 800;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+  #condition { display: inline-block; color: #5cb3ff; font-size: 3rem; font-weight: 700; margin-top: 0.4rem; }
+  #details { display: block; color: #c3cfe2; font-size: 2.6rem; font-weight: 700; margin-top: 0.4rem; line-height: 1.35; }
+  #forecast { display: block; color: #e2e9f5; font-size: 5rem; font-weight: 700; margin-top: 0.4rem; line-height: 1.25; }
+  #status { display: block; color: #8f9db5; font-size: 2rem; font-weight: 600; margin-top: 0.4rem; }
+  #buttons {
+    display: -webkit-flex;
+    display: flex;
+    -webkit-align-self: stretch;
+    align-self: stretch;
+    margin-top: 0.8rem;
+  }
+  #buttons button {
+    -webkit-appearance: none;
+    appearance: none;
+    -webkit-flex: 1 1 0;
+    flex: 1 1 0;
+    border: none;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.10);
+    color: #fff;
+    font-size: 2.6rem;
+    font-weight: 700;
+    font-family: inherit;
+    padding: 1.4rem 1rem;
+    margin-right: 1rem;
+  }
+  #buttons button:last-child { margin-right: 0; }
+  #buttons button:active { background: rgba(255, 255, 255, 0.22); }
+
+  /* --- Ayarla düğmesi ve paneli --- */
+  #btnSettings {
+    position: fixed;
+    right: 1.6rem;
+    bottom: 1.6rem;
+    z-index: 20;
+    -webkit-appearance: none;
+    appearance: none;
+    border: none;
+    border-radius: 10px;
+    background: rgba(92, 179, 255, 0.9);
+    color: #06121f;
+    font-family: inherit;
+    font-weight: 800;
+    font-size: 2.6rem;
+    padding: 1.2rem 2.2rem;
+  }
+  #panel {
+    position: fixed;
+    right: 1.6rem;
+    bottom: 1.6rem;
+    z-index: 21;
+    display: none;
+    width: 56rem;
+    max-width: 94%;
+    max-height: 92%;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    box-sizing: border-box;
+    padding: 1.6rem;
+    border-radius: 14px;
+    background: rgba(16, 24, 40, 0.97);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    font-size: 2.6rem;
+  }
+  #panel.show { display: block; }
+  .prow {
+    display: -webkit-flex;
+    display: flex;
+    -webkit-align-items: center;
+    align-items: center;
+    -webkit-justify-content: space-between;
+    justify-content: space-between;
+    margin-bottom: 1rem;
+  }
+  .prow:last-child { margin-bottom: 0; }
+  .plabel { font-weight: 700; color: #dbe4f2; margin-right: 1rem; }
+  #chips {
+    display: -webkit-flex;
+    display: flex;
+    -webkit-flex-wrap: wrap;
+    flex-wrap: wrap;
+    margin-bottom: 1rem;
+  }
+  .chip {
+    -webkit-appearance: none;
+    appearance: none;
+    border: none;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+    font-family: inherit;
+    font-weight: 700;
+    font-size: 2.2rem;
+    padding: 0.8rem 1.3rem;
+    margin: 0 0.6rem 0.6rem 0;
+  }
+  .chip.on { background: #5cb3ff; color: #06121f; }
+  .pbtn {
+    -webkit-appearance: none;
+    appearance: none;
+    border: none;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+    font-family: inherit;
+    font-weight: 800;
+    font-size: 3rem;
+    line-height: 1;
+    min-width: 5rem;
+    padding: 0.8rem 1.2rem;
+  }
+  .pbtn:active { background: rgba(255, 255, 255, 0.26); }
+  .pbtn.wide { -webkit-flex: 1 1 0; flex: 1 1 0; font-size: 2.4rem; padding: 1.2rem; }
+  .pbtn.wide:first-child { margin-right: 1rem; }
+  #sizeVal, #posYVal, #posXVal, #allVal { min-width: 9rem; text-align: center; font-weight: 800; color: #5cb3ff; }
+
+  /* --- iOS 9 Safari tam ekran ipucu (yalnız ana ekrandan açılmadıysa) --- */
+  #hint, #diag {
+    position: fixed;
+    left: 50%;
+    bottom: 3rem;
+    -webkit-transform: translateX(-50%);
+    transform: translateX(-50%);
+    display: none;
+    max-width: 90%;
+    padding: 1.6rem 3rem;
+    border-radius: 12px;
+    color: #dfe8f7;
+    font-size: 2.4rem;
+    font-weight: 700;
+    text-align: center;
+    z-index: 22;
+  }
+  #hint { background: rgba(20, 30, 48, 0.94); }
+  #diag { background: rgba(120, 30, 30, 0.96); bottom: 12rem; }
+  #hint.show, #diag.show { display: block; }
+
+  /* Ana ekrandan açılınca durum çubuğu üst kenarı kaplar. */
+  body.standalone #stage { padding-top: 3.4rem; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <section id="top">
+      <div id="topLeft">
+        <div id="time"><span id="tMain">--:--</span></div>
+        <div id="date">&nbsp;</div>
+      </div>
+      <div id="topRight">
+        <span id="wxBig"><span id="icon">🌡</span><span id="temp">--°C</span></span>
+      </div>
+    </section>
+
+    <section id="bottom">
+      <div id="city">Hava durumu yükleniyor…</div>
+      <div id="condition">—</div>
+      <div id="details"></div>
+      <div id="forecast"></div>
+      <div id="status">v4</div>
+      <div id="buttons">
+        <button id="btnRefresh" type="button">Yenile</button>
+        <button id="btnLoc" type="button">Konumum</button>
+        <button id="btnCity" type="button">Şehir seç</button>
+      </div>
+    </section>
+  </div>
+
+  <button id="btnSettings" type="button">Ayarla</button>
+
+  <div id="panel">
+    <div class="prow"><span class="plabel">Öğeleri tek tek ayarla</span></div>
+    <div id="chips">
+      <button class="chip on" data-el="time" type="button">Saat</button>
+      <button class="chip" data-el="date" type="button">Tarih</button>
+      <button class="chip" data-el="icon" type="button">Sembol</button>
+      <button class="chip" data-el="temp" type="button">Derece</button>
+      <button class="chip" data-el="city" type="button">Şehir</button>
+      <button class="chip" data-el="condition" type="button">Durum</button>
+      <button class="chip" data-el="details" type="button">Detay</button>
+      <button class="chip" data-el="forecast" type="button">Tahmin</button>
+      <button class="chip" data-el="status" type="button">Kaynak</button>
+    </div>
+    <div class="prow">
+      <span class="plabel">Boyut</span>
+      <button class="pbtn" data-act="size-" type="button">−</button>
+      <span id="sizeVal">100%</span>
+      <button class="pbtn" data-act="size+" type="button">+</button>
+    </div>
+    <div class="prow">
+      <span class="plabel">Yukarı / aşağı</span>
+      <button class="pbtn" data-act="up-" type="button">−</button>
+      <span id="posYVal">0</span>
+      <button class="pbtn" data-act="up+" type="button">+</button>
+    </div>
+    <div class="prow">
+      <span class="plabel">Sol / sağ</span>
+      <button class="pbtn" data-act="x-" type="button">−</button>
+      <span id="posXVal">0</span>
+      <button class="pbtn" data-act="x+" type="button">+</button>
+    </div>
+    <div class="prow">
+      <span class="plabel">Tüm yazılar</span>
+      <button class="pbtn" data-act="all-" type="button">−</button>
+      <span id="allVal">100%</span>
+      <button class="pbtn" data-act="all+" type="button">+</button>
+    </div>
+    <div class="prow">
+      <button class="pbtn wide" data-act="resetEl" type="button">Bu öğeyi sıfırla</button>
+      <button class="pbtn wide" data-act="reset" type="button">Tümünü sıfırla</button>
+    </div>
+    <div class="prow">
+      <button class="pbtn wide" data-act="close" type="button">Kapat</button>
+    </div>
+  </div>
+
+  <div id="hint">Tam ekran için: Paylaş simgesine dokunun, ardından “Ana Ekrana Ekle”.</div>
+  <div id="diag"></div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- tanılama: hata olursa ekranda göster ---------- */
+  function showDiag(msg) {
+    var d = document.getElementById('diag');
+    if (!d) { return; }
+    d.textContent = 'Hata: ' + msg;
+    d.className = 'show';
+  }
+  window.onerror = function (msg, src, line, col) {
+    showDiag(msg + ' (' + line + ':' + col + ')');
+    return false;
+  };
+
+  /* ---------- kalıcı ayarlar ---------- */
+  var KEYS = {
+    city: 'cw_city', lat: 'cw_lat', lon: 'cw_lon',
+    scale: 'cw_scale', cfg: 'cw_cfg_v2'
+  };
+  var settings = { city: 'Ankara', lat: 39.9334, lon: 32.8597 };
+  var layout = { scale: 1 };
+
+  /* Öğe başına varsayılan taban boyut (rem) ve ayar (çarpan + konum kayması, vmin) */
+  var BASE = { time: 26, date: 9, icon: 18, temp: 18, city: 4, condition: 3, details: 2.6, forecast: 5, status: 2 };
+  var ELEMS = {
+    time: 'time', date: 'date', icon: 'icon', temp: 'temp', city: 'city',
+    condition: 'condition', details: 'details', forecast: 'forecast', status: 'status'
+  };
+  var cfg = {};
+  (function () {
+    for (var k in ELEMS) { cfg[k] = { size: 1, dx: 0, dy: 0 }; }
+  })();
+  var sel = 'time';
+
+  function lsGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { window.localStorage.setItem(k, v); } catch (e) {} }
+
+  function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+  function $(id) { return document.getElementById(id); }
+  function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+  function num(v) { var n = parseFloat(v); return isNaN(n) ? 0 : n; }
+  function setStatus(t) { $('status').innerHTML = t; }
+
+  function loadSettings() {
+    var c = lsGet(KEYS.city); if (c) { settings.city = c; }
+    var la = lsGet(KEYS.lat); if (la) { settings.lat = parseFloat(la); }
+    var lo = lsGet(KEYS.lon); if (lo) { settings.lon = parseFloat(lo); }
+    var s = lsGet(KEYS.scale); if (s) { layout.scale = clamp(parseFloat(s) || 1, 0.6, 1.5); }
+    var raw = lsGet(KEYS.cfg);
+    if (raw) {
+      var o = null; try { o = JSON.parse(raw); } catch (e) { o = null; }
+      if (o) {
+        for (var k in ELEMS) {
+          if (o[k]) {
+            if (typeof o[k].size === 'number') { cfg[k].size = clamp(o[k].size, 0.3, 3); }
+            if (typeof o[k].dx === 'number') { cfg[k].dx = clamp(o[k].dx, -45, 45); }
+            if (typeof o[k].dy === 'number') { cfg[k].dy = clamp(o[k].dy, -45, 45); }
+          }
+        }
+      }
+    }
+  }
+  function saveSettings() {
+    lsSet(KEYS.city, settings.city);
+    lsSet(KEYS.lat, String(settings.lat));
+    lsSet(KEYS.lon, String(settings.lon));
+  }
+  function saveCfg() {
+    lsSet(KEYS.scale, String(layout.scale));
+    try { lsSet(KEYS.cfg, JSON.stringify(cfg)); } catch (e) {}
+  }
+
+  /* Türkçe gün adları (0 = Pazar) */
+  var DAYS = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
+  var DAYS_SHORT = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
+
+  /* Tarih: gün adı + ayın kaçı (ay ve yıl yok) */
+  function formatDate(d) { return DAYS[d.getDay()] + ' ' + d.getDate(); }
+  function shortDayFromISO(iso) {
+    var parts = (iso || '').split('-');
+    if (parts.length === 3) {
+      var d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+      if (!isNaN(d.getTime())) { return DAYS_SHORT[d.getDay()]; }
+    }
+    return iso || '';
+  }
+
+  /* ---------- hava durumu kodu eşlemesi ---------- */
+  function wmoToCond(code) {
+    if (code === 0) { return 'clear'; }
+    if (code === 1 || code === 2) { return 'partly'; }
+    if (code === 3) { return 'cloudy'; }
+    if (code === 45 || code === 48) { return 'fog'; }
+    if (code >= 51 && code <= 57) { return 'drizzle'; }
+    if (code >= 61 && code <= 67) { return 'rain'; }
+    if (code >= 71 && code <= 77) { return 'snow'; }
+    if (code >= 80 && code <= 82) { return 'rain'; }
+    if (code === 85 || code === 86) { return 'snow'; }
+    if (code >= 95) { return 'thunder'; }
+    return 'unknown';
+  }
+  function wwoToCond(code) {
+    switch (code) {
+      case 113: return 'clear';
+      case 116: return 'partly';
+      case 119: case 122: return 'cloudy';
+      case 143: case 248: case 260: return 'fog';
+      case 176: case 263: case 266: case 293: case 296: case 299: case 353: return 'drizzle';
+      case 302: case 305: case 308: case 311: case 314: case 356: case 359: return 'rain';
+      case 179: case 182: case 185: case 227: case 230: case 281: case 284:
+      case 317: case 320: case 323: case 326: case 329: case 332: case 335:
+      case 338: case 350: case 362: case 365: case 368: case 371: case 374:
+      case 377: return 'snow';
+      case 200: case 386: case 389: case 392: case 395: return 'thunder';
+      default: return 'unknown';
+    }
+  }
+  var EMOJI = {
+    clear: '☀️', partly: '⛅️', cloudy: '☁️', fog: '🌫',
+    drizzle: '🌦', rain: '🌧', snow: '❄️', thunder: '⛈', unknown: '🌡'
+  };
+  var DESC = {
+    clear: 'Açık', partly: 'Parçalı bulutlu', cloudy: 'Bulutlu', fog: 'Sisli',
+    drizzle: 'Çisenti', rain: 'Yağmurlu', snow: 'Karlı', thunder: 'Gök gürültülü', unknown: 'Bilinmiyor'
+  };
+  function emoji(c) { return EMOJI[c] || EMOJI.unknown; }
+  function desc(c) { return DESC[c] || DESC.unknown; }
+
+  /* ---------- XHR JSON yardımcısı (fetch() iOS 10.3+) ---------- */
+  function xhrJSON(url, cb) {
+    var xhr = new XMLHttpRequest();
+    try { xhr.open('GET', url, true); } catch (e) { cb(e); return; }
+    xhr.timeout = 15000;
+    try { xhr.setRequestHeader('Accept', 'application/json'); } catch (e2) {}
+    xhr.onreadystatechange = function () {
+      if (xhr.readyState !== 4) { return; }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try { cb(null, JSON.parse(xhr.responseText)); }
+        catch (e3) { cb(new Error('Geçersiz JSON')); }
+      } else {
+        cb(new Error('HTTP ' + xhr.status));
+      }
+    };
+    xhr.ontimeout = function () { cb(new Error('Zaman aşımı')); };
+    xhr.onerror = function () { cb(new Error('Ağ hatası')); };
+    xhr.send();
+  }
+
+  /* ---------- hava durumu: önce Open-Meteo, yedek wttr.in ---------- */
+  function fetchWeather(lat, lon, name) {
+    setStatus('Hava durumu güncelleniyor…');
+    var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lon +
+      '&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,pressure_msl' +
+      '&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=4';
+    xhrJSON(url, function (err, json) {
+      var cur = json && json.current;
+      if (err || !cur) { fetchBackup(lat, lon, name, err); return; }
+      var cond = wmoToCond(num(cur.weather_code));
+      render({
+        name: name || 'Bilinmiyor',
+        temp: num(cur.temperature_2m),
+        feels: num(cur.apparent_temperature),
+        humidity: num(cur.relative_humidity_2m),
+        wind: num(cur.wind_speed_10m),
+        pressure: num(cur.pressure_msl),
+        cond: cond,
+        text: desc(cond),
+        forecast: forecastOpenMeteo(json.daily),
+        source: 'Open-Meteo'
+      });
+    });
+  }
+
+  function forecastOpenMeteo(daily) {
+    var out = [];
+    if (!daily || !daily.time) { return out; }
+    for (var i = 0; i < daily.time.length && out.length < 4; i++) {
+      out.push({
+        day: shortDayFromISO(daily.time[i]),
+        cond: wmoToCond(num(daily.weather_code[i])),
+        max: num(daily.temperature_2m_max[i]),
+        min: num(daily.temperature_2m_min[i])
+      });
+    }
+    return out;
+  }
+
+  function fetchBackup(lat, lon, name, primaryError) {
+    var url = 'https://wttr.in/' + lat + ',' + lon + '?format=j1';
+    xhrJSON(url, function (err, json) {
+      var list = json && json.current_condition;
+      if (err || !list || !list.length) {
+        setStatus('Hava durumu alınamadı: ' + ((err && err.message) || (primaryError && primaryError.message) || 'bilinmeyen hata'));
+        return;
+      }
+      var cur = list[0];
+      var area = name;
+      if (!area && json.nearest_area && json.nearest_area.length &&
+          json.nearest_area[0].areaName && json.nearest_area[0].areaName.length) {
+        area = json.nearest_area[0].areaName[0].value;
+      }
+      var cond = wwoToCond(num(cur.weatherCode));
+      render({
+        name: area || 'Bilinmiyor',
+        temp: num(cur.temp_C),
+        feels: num(cur.FeelsLikeC),
+        humidity: num(cur.humidity),
+        wind: num(cur.windspeedKmph),
+        pressure: num(cur.pressure),
+        cond: cond,
+        text: desc(cond),
+        forecast: forecastWttr(json.weather),
+        source: 'wttr.in (yedek)'
+      });
+    });
+  }
+
+  function forecastWttr(days) {
+    var out = [];
+    if (!days) { return out; }
+    for (var i = 0; i < days.length && out.length < 4; i++) {
+      var d = days[i];
+      var cond = 'unknown';
+      if (d.hourly && d.hourly.length > 4) { cond = wwoToCond(num(d.hourly[4].weatherCode)); }
+      out.push({
+        day: shortDayFromISO(d.date),
+        cond: cond,
+        max: num(d.maxtempC),
+        min: num(d.mintempC)
+      });
+    }
+    return out;
+  }
+
+  /* ---------- çizim ---------- */
+  function render(snap) {
+    $('city').textContent = snap.name;
+    $('icon').textContent = emoji(snap.cond);
+    $('temp').textContent = Math.round(snap.temp) + '°C';
+    $('condition').textContent = snap.text + ' · hissedilen ' + Math.round(snap.feels) + '°';
+    $('details').innerHTML =
+      'Nem ' + Math.round(snap.humidity) + '%&nbsp; · &nbsp;Rüzgar ' + Math.round(snap.wind) +
+      ' km/sa&nbsp; · &nbsp;Basınç ' + Math.round(snap.pressure) + ' hPa';
+
+    var rows = [];
+    for (var i = 0; i < snap.forecast.length; i++) {
+      var f = snap.forecast[i];
+      rows.push(f.day + '&nbsp;' + emoji(f.cond) + '&nbsp;' +
+                Math.round(f.max) + '°/' + Math.round(f.min) + '°');
+    }
+    $('forecast').innerHTML = rows.join('&nbsp;&nbsp;&nbsp;');
+
+    var now = new Date();
+    setStatus('v4 · Kaynak: ' + snap.source + ' · güncellendi ' +
+              pad2(now.getHours()) + ':' + pad2(now.getMinutes()) + ':' + pad2(now.getSeconds()));
+
+    fitTexts();
+  }
+
+  /* ---------- saat ---------- */
+  function tickClock() {
+    var d = new Date();
+    $('tMain').textContent = pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+    $('date').textContent = formatDate(d);
+  }
+
+  /* ---------- boyut / konum uygulama ---------- */
+  function applyElement(key) {
+    var el = $(ELEMS[key]); if (!el) { return; }
+    var c = cfg[key];
+    el.style.fontSize = (BASE[key] * c.size) + 'rem';
+    var tf = 'translate(' + c.dx + 'vmin,' + c.dy + 'vmin)';
+    el.style.webkitTransform = tf;
+    el.style.transform = tf;
+  }
+
+  /* Yazı taşarsa küçült (kullanıcının öğe boyutuna saygı duyar) */
+  function fitOne(key, availW) {
+    var el = $(ELEMS[key]);
+    if (!el || availW <= 0) { return; }
+    el.style.fontSize = (BASE[key] * cfg[key].size) + 'rem';
+    var px = parseFloat(getComputedStyle(el).fontSize) || 16;
+    var w = el.offsetWidth;   // transform'dan bağımsız düzen genişliği
+    if (w > availW && w > 0) { el.style.fontSize = Math.floor(px * availW / w) + 'px'; }
+  }
+  /* Sembol + derece birlikte sığmalı; taşarsa ikisi orantılı küçülür.
+     İkisi ayrı ayrı boyut/konum ayarına sahiptir. */
+  function fitWx(availW) {
+    var cont = $('wxBig'), ic = $('icon'), tp = $('temp');
+    if (!cont || !ic || !tp || availW <= 0) { return; }
+    applyElement('icon');
+    applyElement('temp');
+    var w = cont.offsetWidth;
+    if (w > availW && w > 0) {
+      var f = availW / w;
+      var ipx = parseFloat(getComputedStyle(ic).fontSize) || 16;
+      var tpx = parseFloat(getComputedStyle(tp).fontSize) || 16;
+      ic.style.fontSize = Math.floor(ipx * f) + 'px';
+      tp.style.fontSize = Math.floor(tpx * f) + 'px';
+    }
+  }
+  function fitTexts() {
+    var tl = $('topLeft'), tr = $('topRight');
+    if (tl) { fitOne('time', tl.clientWidth - 4); }
+    if (tr) { fitWx(tr.clientWidth - 4); }
+  }
+
+  function applyAll() {
+    document.documentElement.style.fontSize = layout.scale + 'vmin';
+    for (var k in ELEMS) { applyElement(k); }
+    fitTexts();
+    updatePanel();
+  }
+
+  function updatePanel() {
+    var sv = $('sizeVal'); if (sv) { sv.textContent = Math.round(cfg[sel].size * 100) + '%'; }
+    var yv = $('posYVal'); if (yv) { yv.textContent = cfg[sel].dy; }
+    var xv = $('posXVal'); if (xv) { xv.textContent = cfg[sel].dx; }
+    var av = $('allVal'); if (av) { av.textContent = Math.round(layout.scale * 100) + '%'; }
+    var chips = document.querySelectorAll('#chips .chip');
+    for (var i = 0; i < chips.length; i++) {
+      var on = chips[i].getAttribute('data-el') === sel;
+      chips[i].className = on ? 'chip on' : 'chip';
+    }
+  }
+
+  /* ---------- eylemler ---------- */
+  function refresh() { fetchWeather(settings.lat, settings.lon, settings.city); }
+
+  function useMyLocation() {
+    if (!navigator.geolocation) { setStatus('Konum servisi kullanılamıyor.'); return; }
+    setStatus('Konum bulunuyor…');
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      settings.lat = pos.coords.latitude;
+      settings.lon = pos.coords.longitude;
+      settings.city = 'Konumum';
+      saveSettings();
+      refresh();
+    }, function () {
+      setStatus('Konum alınamadı. “Şehir seç” kullanın.');
+    }, { enableHighAccuracy: false, timeout: 12000, maximumAge: 600000 });
+  }
+
+  function setCity() {
+    var name = window.prompt('Şehir adı girin', settings.city);
+    if (name === null) { return; }
+    name = name.replace(/^\s+|\s+$/g, '');
+    if (!name) { return; }
+    setStatus(name + ' aranıyor…');
+    var url = 'https://geocoding-api.open-meteo.com/v1/search?name=' +
+              encodeURIComponent(name) + '&count=1&language=tr&format=json';
+    xhrJSON(url, function (err, json) {
+      var r = json && json.results;
+      if (err || !r || !r.length) { setStatus('“' + name + '” bulunamadı.'); return; }
+      settings.city = r[0].country ? (r[0].name + ', ' + r[0].country) : r[0].name;
+      settings.lat = num(r[0].latitude);
+      settings.lon = num(r[0].longitude);
+      saveSettings();
+      refresh();
+    });
+  }
+
+  /* ---------- başlat ---------- */
+  loadSettings();
+  applyAll();
+  tickClock();
+  setInterval(tickClock, 1000);
+  setInterval(refresh, 900000);   // hava durumu 15 dakikada bir
+
+  $('btnRefresh').addEventListener('click', refresh);
+  $('btnLoc').addEventListener('click', useMyLocation);
+  $('btnCity').addEventListener('click', setCity);
+
+  $('btnSettings').addEventListener('click', function () {
+    var p = $('panel');
+    if (p.className.indexOf('show') >= 0) { p.className = ''; }
+    else { p.className = 'show'; updatePanel(); }
+  });
+
+  /* öğe seçimi */
+  $('chips').addEventListener('click', function (e) {
+    var t = e.target;
+    var el = t && t.getAttribute ? t.getAttribute('data-el') : null;
+    if (el && cfg[el]) { sel = el; updatePanel(); }
+  });
+
+  /* boyut / konum düğmeleri */
+  $('panel').addEventListener('click', function (e) {
+    var t = e.target;
+    var act = t && t.getAttribute ? t.getAttribute('data-act') : null;
+    if (!act) { return; }
+    var c = cfg[sel];
+    if (act === 'size+') { c.size = clamp(+(c.size + 0.05).toFixed(2), 0.3, 3); }
+    else if (act === 'size-') { c.size = clamp(+(c.size - 0.05).toFixed(2), 0.3, 3); }
+    else if (act === 'up+') { c.dy = clamp(c.dy + 2, -45, 45); }
+    else if (act === 'up-') { c.dy = clamp(c.dy - 2, -45, 45); }
+    else if (act === 'x+') { c.dx = clamp(c.dx + 2, -45, 45); }
+    else if (act === 'x-') { c.dx = clamp(c.dx - 2, -45, 45); }
+    else if (act === 'all+') { layout.scale = clamp(+(layout.scale + 0.05).toFixed(2), 0.6, 1.5); }
+    else if (act === 'all-') { layout.scale = clamp(+(layout.scale - 0.05).toFixed(2), 0.6, 1.5); }
+    else if (act === 'resetEl') { c.size = 1; c.dx = 0; c.dy = 0; }
+    else if (act === 'reset') {
+      layout.scale = 1;
+      for (var k in ELEMS) { cfg[k] = { size: 1, dx: 0, dy: 0 }; }
+    }
+    else if (act === 'close') { $('panel').className = ''; return; }
+    saveCfg();
+    applyAll();
+  });
+
+  /* Tam ekran: iOS 9 Safari sekmesi araç çubuğunu gizleyemez; tek yol
+     Ana Ekrana Ekle. Ana ekrandan açılmadıysak kısa bir ipucu göster. */
+  if (window.navigator.standalone) {
+    document.body.className += ' standalone';
+  } else {
+    var hint = $('hint');
+    if (hint) {
+      hint.className = 'show';
+      hint.addEventListener('click', function () { hint.className = ''; });
+      setTimeout(function () { hint.className = ''; }, 12000);
+    }
+  }
+
+  /* Saat hiç güncellenmediyse: büyük olasılıkla sayfa önbellekten gelmiştir.
+     Bu, "Safari'de --:-- kalıyor" durumunun en sık nedenidir. */
+  setTimeout(function () {
+    var t = $('tMain');
+    if (t && t.textContent === '--:--') {
+      showDiag('Saat güncellenmiyor. Sayfa Safari önbelleğinden gelmiş olabilir; ' +
+               'geçmişi temizleyip yeniden yükleyin ya da adresin sonuna ?v=4 ekleyin.');
+    }
+  }, 3000);
+
+  window.addEventListener('resize', fitTexts);
+  window.addEventListener('orientationchange', function () { setTimeout(fitTexts, 250); });
+
+  refresh();
+})();
+</script>
+</body>
+</html>
