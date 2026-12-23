@@ -59,8 +59,11 @@
     display: flex;
     -webkit-flex-direction: row;
     flex-direction: row;
-    -webkit-align-items: center;
-    align-items: center;
+    /* stretch ŞART: aksi halde sol/sağ yarıların yüksekliği kendi içeriği kadar
+       olur ve fitWx "yükseklik" ölçümünü yanlış yapıp derece/sembolü sürekli
+       küçültür (boyut ayarı da işe yaramaz). */
+    -webkit-align-items: stretch;
+    align-items: stretch;
   }
   #topLeft, #topRight {
     -webkit-flex: 1 1 0;
@@ -96,6 +99,8 @@
     text-align: center;
     white-space: nowrap;
   }
+  /* 12 saat biçiminde saatin yanındaki ÖÖ/ÖS · AM/PM · 上午/下午 etiketi */
+  #time .per { font-size: 0.38em; font-weight: 800; margin: 0 0.05em; vertical-align: 0.35em; }
   /* Sağ yarı: derece ÜSTTE, hava durumu sembolü ALTINDA (dikey).
      Böylece her biri yarım genişliği tek başına kullanır ve panelden
      ayrı ayrı, gerçekten ayarlanabilir (aynı satırdayken biri diğerini eziyordu). */
@@ -310,6 +315,9 @@
     padding: 0.8rem 1.2rem;
   }
   .pbtn:active { background: rgba(255, 255, 255, 0.26); }
+  /* Panel içinde yan yana duran düğmeler (ör. TR/EN/ZH) arasında boşluk */
+  .prow .pbtn { margin-right: 0.8rem; }
+  .prow .pbtn:last-child { margin-right: 0; }
   .pbtn.wide { -webkit-flex: 1 1 0; flex: 1 1 0; font-size: 2.4rem; padding: 1.2rem; }
   .pbtn.wide:first-child { margin-right: 1rem; }
   #sizeVal, #posYVal, #posXVal, #allVal, #bottomVal { min-width: 9rem; text-align: center; font-weight: 800; color: #5cb3ff; }
@@ -335,6 +343,23 @@
   #diag { background: rgba(120, 30, 30, 0.96); bottom: 12rem; }
   #hint.show, #diag.show { display: block; }
 
+  /* --- Gündüz (aydınlık) modu: gün doğumu/gün batımına göre otomatik uygulanır --- */
+  body.light { background: #eef2f7; color: #14212f; }
+  body.light #app {
+    background: -webkit-linear-gradient(top, #f6f9fd 0%, #dde6f1 100%);
+    background: linear-gradient(180deg, #f6f9fd 0%, #dde6f1 100%);
+  }
+  body.light #bottom { border-top-color: rgba(20, 33, 47, 0.14); }
+  body.light #time { color: #14212f; }
+  body.light #date { color: #33445c; }
+  body.light #temp { color: #14212f; }
+  body.light #city { color: #14212f; }
+  body.light #btc { color: #a16207; }
+  body.light #status { color: #5b6b80; }
+  body.light #details { color: #3c4b60; }
+  body.light #forecast { color: #26344a; }
+  body.light .stripEmpty { color: #1d6fb8; }
+
   /* Ana ekrandan açılınca durum çubuğu üst kenarı kaplar. */
   body.standalone #stage { padding-top: 3.4rem; }
 </style>
@@ -359,71 +384,85 @@
       <div id="statusRow">
         <span id="city">Hava durumu yükleniyor…</span>
         <span id="btc">BTC …</span>
-        <span id="status">v10</span>
+        <span id="status">v12</span>
       </div>
       <div id="buttons">
-        <button id="btnRefresh" type="button">Yenile</button>
-        <button id="btnLoc" type="button">Konumum</button>
-        <button id="btnCity" type="button">Şehir seç</button>
+        <button id="btnRefresh" type="button" data-i18n="refresh">Yenile</button>
+        <button id="btnLoc" type="button" data-i18n="myloc">Konumum</button>
+        <button id="btnCity" type="button" data-i18n="chooseCity">Şehir seç</button>
       </div>
     </section>
   </div>
 
-  <button id="btnSettings" type="button">Ayarla</button>
+  <button id="btnSettings" type="button" data-i18n="settings">Ayarla</button>
 
   <div id="panel">
-    <div class="prow"><span class="plabel">Öğeleri tek tek ayarla</span></div>
+    <div class="prow"><span class="plabel" data-i18n="adjustItems">Öğeleri tek tek ayarla</span></div>
     <div id="chips">
-      <button class="chip on" data-el="time" type="button">Saat</button>
-      <button class="chip" data-el="date" type="button">Tarih</button>
-      <button class="chip" data-el="icon" type="button">Sembol</button>
-      <button class="chip" data-el="temp" type="button">Derece</button>
-      <button class="chip" data-el="city" type="button">Şehir</button>
-      <button class="chip" data-el="condition" type="button">24 saat</button>
-      <button class="chip" data-el="details" type="button">Detay</button>
-      <button class="chip" data-el="forecast" type="button">Tahmin</button>
-      <button class="chip" data-el="status" type="button">Kaynak</button>
+      <button class="chip on" data-el="time" type="button" data-i18n="el_time">Saat</button>
+      <button class="chip" data-el="date" type="button" data-i18n="el_date">Tarih</button>
+      <button class="chip" data-el="icon" type="button" data-i18n="el_icon">Sembol</button>
+      <button class="chip" data-el="temp" type="button" data-i18n="el_temp">Derece</button>
+      <button class="chip" data-el="city" type="button" data-i18n="el_city">Şehir</button>
+      <button class="chip" data-el="condition" type="button" data-i18n="el_condition">24 saat</button>
+      <button class="chip" data-el="details" type="button" data-i18n="el_details">Detay</button>
+      <button class="chip" data-el="forecast" type="button" data-i18n="el_forecast">Tahmin</button>
+      <button class="chip" data-el="status" type="button" data-i18n="el_status">Kaynak</button>
     </div>
     <div class="prow">
-      <span class="plabel">Boyut</span>
+      <span class="plabel" data-i18n="size">Boyut</span>
       <button class="pbtn" data-act="size-" type="button">−</button>
       <span id="sizeVal">100%</span>
       <button class="pbtn" data-act="size+" type="button">+</button>
     </div>
     <div class="prow">
-      <span class="plabel">Yukarı / aşağı</span>
+      <span class="plabel" data-i18n="updown">Yukarı / aşağı</span>
       <button class="pbtn" data-act="up-" type="button">−</button>
       <span id="posYVal">0</span>
       <button class="pbtn" data-act="up+" type="button">+</button>
     </div>
     <div class="prow">
-      <span class="plabel">Sol / sağ</span>
+      <span class="plabel" data-i18n="leftright">Sol / sağ</span>
       <button class="pbtn" data-act="x-" type="button">−</button>
       <span id="posXVal">0</span>
       <button class="pbtn" data-act="x+" type="button">+</button>
     </div>
     <div class="prow">
-      <span class="plabel">Tüm yazılar</span>
+      <span class="plabel" data-i18n="alltext">Tüm yazılar</span>
       <button class="pbtn" data-act="all-" type="button">−</button>
       <span id="allVal">100%</span>
       <button class="pbtn" data-act="all+" type="button">+</button>
     </div>
     <div class="prow">
-      <span class="plabel">Alt bölüm yüksekliği</span>
+      <span class="plabel" data-i18n="bottomheight">Alt bölüm yüksekliği</span>
       <button class="pbtn" data-act="bot-" type="button">−</button>
       <span id="bottomVal">42%</span>
       <button class="pbtn" data-act="bot+" type="button">+</button>
     </div>
     <div class="prow">
-      <button class="pbtn wide" data-act="resetEl" type="button">Bu öğeyi sıfırla</button>
-      <button class="pbtn wide" data-act="reset" type="button">Tümünü sıfırla</button>
+      <span class="plabel" data-i18n="lang">Dil</span>
+      <button class="pbtn" data-act="lang-tr" type="button">TR</button>
+      <button class="pbtn" data-act="lang-en" type="button">EN</button>
+      <button class="pbtn" data-act="lang-zh" type="button">ZH</button>
     </div>
     <div class="prow">
-      <button class="pbtn wide" data-act="close" type="button">Kapat</button>
+      <span class="plabel" data-i18n="hourformat">Saat biçimi</span>
+      <button class="pbtn" data-act="hour" type="button" id="hourBtn">24 saat</button>
+    </div>
+    <div class="prow">
+      <span class="plabel" data-i18n="chime">Saat başı bip</span>
+      <button class="pbtn" data-act="chime" type="button" id="chimeBtn">Kapalı</button>
+    </div>
+    <div class="prow">
+      <button class="pbtn wide" data-act="resetEl" type="button" data-i18n="resetEl">Bu öğeyi sıfırla</button>
+      <button class="pbtn wide" data-act="reset" type="button" data-i18n="resetAll">Tümünü sıfırla</button>
+    </div>
+    <div class="prow">
+      <button class="pbtn wide" data-act="close" type="button" data-i18n="close">Kapat</button>
     </div>
   </div>
 
-  <div id="hint">Tam ekran için: Paylaş simgesine dokunun, ardından “Ana Ekrana Ekle”.</div>
+  <div id="hint" data-i18n="hint">Tam ekran için: Paylaş simgesine dokunun, ardından “Ana Ekrana Ekle”.</div>
   <div id="diag"></div>
 </div>
 
@@ -446,11 +485,18 @@
   /* ---------- kalıcı ayarlar ---------- */
   var KEYS = {
     city: 'cw_city', lat: 'cw_lat', lon: 'cw_lon',
-    scale: 'cw_scale', cfg: 'cw_cfg_v2', bottom: 'cw_bottom'
+    scale: 'cw_scale', cfg: 'cw_cfg_v2', bottom: 'cw_bottom',
+    lang: 'cw_lang', chime: 'cw_chime', h24: 'cw_h24'
   };
   var settings = { city: 'Ankara', lat: 39.9334, lon: 32.8597 };
   /* layout.bottom: alt bölümün ekran yüksekliğine oranı (panelden ayarlanır) */
   var layout = { scale: 1, bottom: 0.42 };
+
+  var LANG = 'tr';         /* arayüz dili: 'tr' | 'en' | 'zh' */
+  var hourChime = false;   /* saat başı kısa bip (varsayılan KAPALI) */
+  var hour24 = true;       /* saat gösterimi: 24 saat mi, 12 saat (ÖÖ/ÖS) mü */
+  var sunriseMin = null, sunsetMin = null;  /* gün doğumu/batımı (gün içi dakika) — tema için */
+  var isLight = false;     /* gece/gündüz teması */
 
   /* Öğe başına varsayılan taban boyut (rem) ve ayar (çarpan + konum kayması, vmin) */
   var BASE = { time: 26, date: 9, icon: 18, temp: 18, city: 4, condition: 3, details: 2.6, forecast: 5, status: 2 };
@@ -463,7 +509,8 @@
     for (var k in ELEMS) { cfg[k] = { size: 1, dx: 0, dy: 0 }; }
   })();
   var sel = 'time';
-  var lastHourly = [];   /* son alınan 24 saatlik veri (şerit yeniden çizimi için) */
+  var lastHourly = [];    /* son alınan 24 saatlik veri (şerit yeniden çizimi için) */
+  var lastSnap = null;    /* son hava durumu verisi (dil değişince yeniden çizim) */
 
   function lsGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { window.localStorage.setItem(k, v); } catch (e) {} }
@@ -473,6 +520,8 @@
   function pad2(n) { return n < 10 ? '0' + n : '' + n; }
   function num(v) { var n = parseFloat(v); return isNaN(n) ? 0 : n; }
   function setStatus(t) { $('status').innerHTML = t; }
+  /* Dile uygun varsayılan saat biçimi: İngilizce 12 saat (AM/PM), diğerleri 24 saat. */
+  function defaultHour24(lang) { return lang !== 'en'; }
 
   function loadSettings() {
     var c = lsGet(KEYS.city); if (c) { settings.city = c; }
@@ -480,6 +529,12 @@
     var lo = lsGet(KEYS.lon); if (lo) { settings.lon = parseFloat(lo); }
     var s = lsGet(KEYS.scale); if (s) { layout.scale = clamp(parseFloat(s) || 1, 0.6, 1.5); }
     var bo = lsGet(KEYS.bottom); if (bo) { layout.bottom = clamp(parseFloat(bo) || 0.42, 0.2, 0.65); }
+    var lg = lsGet(KEYS.lang); if (lg === 'en' || lg === 'tr' || lg === 'zh') { LANG = lg; }
+    var ch = lsGet(KEYS.chime); if (ch === '1') { hourChime = true; }
+    var hf = lsGet(KEYS.h24);
+    if (hf === '1') { hour24 = true; }
+    else if (hf === '0') { hour24 = false; }
+    else { hour24 = defaultHour24(LANG); }
     var raw = lsGet(KEYS.cfg);
     if (raw) {
       var o = null; try { o = JSON.parse(raw); } catch (e) { o = null; }
@@ -502,24 +557,195 @@
   function saveCfg() {
     lsSet(KEYS.scale, String(layout.scale));
     lsSet(KEYS.bottom, String(layout.bottom));
+    lsSet(KEYS.lang, LANG);
+    lsSet(KEYS.chime, hourChime ? '1' : '0');
+    lsSet(KEYS.h24, hour24 ? '1' : '0');
     try { lsSet(KEYS.cfg, JSON.stringify(cfg)); } catch (e) {}
   }
 
-  /* Türkçe gün adları (0 = Pazar) */
-  var DAYS = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
-  var DAYS_SHORT = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
+  /* ---------- arayüz metinleri (TR / EN / ZH) ---------- */
+  var STR = {
+    tr: {
+      refresh: 'Yenile', myloc: 'Konumum', chooseCity: 'Şehir seç', settings: 'Ayarla',
+      adjustItems: 'Öğeleri tek tek ayarla',
+      el_time: 'Saat', el_date: 'Tarih', el_icon: 'Sembol', el_temp: 'Derece', el_city: 'Şehir',
+      el_condition: '24 saat', el_details: 'Detay', el_forecast: 'Tahmin', el_status: 'Kaynak',
+      size: 'Boyut', updown: 'Yukarı / aşağı', leftright: 'Sol / sağ', alltext: 'Tüm yazılar',
+      bottomheight: 'Alt bölüm yüksekliği',
+      resetEl: 'Bu öğeyi sıfırla', resetAll: 'Tümünü sıfırla', close: 'Kapat',
+      lang: 'Dil', chime: 'Saat başı bip', on: 'Açık', off: 'Kapalı',
+      hourformat: 'Saat biçimi', h24: '24 saat', h12: '12 saat', am: 'ÖÖ', pm: 'ÖS',
+      loading: 'Hava durumu yükleniyor…', updating: 'Hava durumu güncelleniyor…',
+      finding: 'Konum bulunuyor…',
+      geoUnavailable: 'Konum servisi kullanılamıyor.',
+      geoFailed: 'Konum alınamadı. “Şehir seç” kullanın.', mylocation: 'Konumum',
+      cantFetch: 'Hava durumu alınamadı: ',
+      searching: ' aranıyor…', notFound: ' bulunamadı.',
+      unknown: 'Bilinmiyor', now: 'Şimdi', force: 'kuvvet',
+      feels: 'Hissedilen', humidity: 'Nem', wind: 'Rüzgar', pressure: 'Basınç',
+      source: 'Kaynak', updated: 'güncellendi', askCity: 'Şehir adı girin',
+      hint: 'Tam ekran için: Paylaş simgesine dokunun, ardından “Ana Ekrana Ekle”.',
+      stale: 'Saat güncellenmiyor. Sayfa Safari önbelleğinden gelmiş olabilir; geçmişi temizleyip yeniden yükleyin ya da adresin sonuna ?v=12 ekleyin.'
+    },
+    en: {
+      refresh: 'Refresh', myloc: 'My location', chooseCity: 'Choose city', settings: 'Settings',
+      adjustItems: 'Adjust items individually',
+      el_time: 'Time', el_date: 'Date', el_icon: 'Icon', el_temp: 'Temp', el_city: 'City',
+      el_condition: '24 hours', el_details: 'Details', el_forecast: 'Forecast', el_status: 'Source',
+      size: 'Size', updown: 'Up / down', leftright: 'Left / right', alltext: 'All text',
+      bottomheight: 'Bottom height',
+      resetEl: 'Reset this item', resetAll: 'Reset all', close: 'Close',
+      lang: 'Language', chime: 'Hourly beep', on: 'On', off: 'Off',
+      hourformat: 'Time format', h24: '24-hour', h12: '12-hour', am: 'AM', pm: 'PM',
+      loading: 'Loading weather…', updating: 'Updating weather…',
+      finding: 'Finding location…',
+      geoUnavailable: 'Location service unavailable.',
+      geoFailed: 'Could not get location. Use “Choose city”.', mylocation: 'My location',
+      cantFetch: 'Weather unavailable: ',
+      searching: ' searching…', notFound: ' not found.',
+      unknown: 'Unknown', now: 'Now', force: 'Bf',
+      feels: 'Feels', humidity: 'Humidity', wind: 'Wind', pressure: 'Pressure',
+      source: 'Source', updated: 'updated', askCity: 'Enter city name',
+      hint: 'For fullscreen: tap Share, then “Add to Home Screen”.',
+      stale: 'Clock is not updating. The page may come from the Safari cache; clear history and reload, or add ?v=12 to the URL.'
+    },
+    zh: {
+      refresh: '重新整理', myloc: '我的位置', chooseCity: '選擇城市', settings: '設定',
+      adjustItems: '個別調整項目',
+      el_time: '時間', el_date: '日期', el_icon: '圖示', el_temp: '溫度', el_city: '城市',
+      el_condition: '24 小時', el_details: '詳細', el_forecast: '預報', el_status: '來源',
+      size: '大小', updown: '上 / 下', leftright: '左 / 右', alltext: '所有文字',
+      bottomheight: '底部高度',
+      resetEl: '重設此項目', resetAll: '全部重設', close: '關閉',
+      lang: '語言', chime: '整點提示音', on: '開啟', off: '關閉',
+      hourformat: '時間格式', h24: '24 小時', h12: '12 小時', am: '上午', pm: '下午',
+      loading: '正在載入天氣…', updating: '正在更新天氣…',
+      finding: '正在尋找位置…',
+      geoUnavailable: '無法使用定位服務。',
+      geoFailed: '無法取得位置。請使用「選擇城市」。', mylocation: '我的位置',
+      cantFetch: '無法取得天氣：',
+      searching: ' 搜尋中…', notFound: ' 找不到。',
+      unknown: '未知', now: '現在', force: '風級',
+      feels: '體感', humidity: '濕度', wind: '風速', pressure: '氣壓',
+      source: '來源', updated: '更新於', askCity: '輸入城市名稱',
+      hint: '全螢幕：點一下「分享」，再選「加入主畫面」。',
+      stale: '時鐘未更新。頁面可能來自 Safari 快取；請清除瀏覽記錄後重新載入，或在網址後加上 ?v=12。'
+    }
+  };
+  function t(k) {
+    var L = STR[LANG] || STR.tr;
+    if (L[k] !== undefined) { return L[k]; }
+    return STR.tr[k] !== undefined ? STR.tr[k] : k;
+  }
 
-  /* Tarih: gün adı + ayın kaçı (ay ve yıl yok) */
-  function formatDate(d) { return DAYS[d.getDay()] + ' ' + d.getDate(); }
+  /* Gün adları (0 = Pazar) */
+  var DAYS_T = {
+    tr: { long: ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'],
+          short: ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'] },
+    en: { long: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+          short: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] },
+    zh: { long: ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'],
+          short: ['週日', '週一', '週二', '週三', '週四', '週五', '週六'] }
+  };
+  function dayShort(i) { return (DAYS_T[LANG] || DAYS_T.tr).short[i]; }
+
+  /* Tarih: KISALTILMIŞ gün adı + ayın kaçı (ay ve yıl yok) */
+  function formatDate(d) { return dayShort(d.getDay()) + ' ' + d.getDate(); }
   function parseISODate(iso) {
     var p = String(iso || '').split('-');
     if (p.length !== 3) { return null; }
     var d = new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10));
     return isNaN(d.getTime()) ? null : d;
   }
-  function shortDayFromISO(iso) {
-    var d = parseISODate(iso);
-    return d ? DAYS_SHORT[d.getDay()] : (iso || '');
+
+  /* ---------- arayüz dilini uygula (data-i18n etiketleri + bip düğmesi) ---------- */
+  function applyLang() {
+    var nodes = document.querySelectorAll('[data-i18n]');
+    for (var i = 0; i < nodes.length; i++) {
+      var k = nodes[i].getAttribute('data-i18n');
+      if (k) { nodes[i].textContent = t(k); }
+    }
+    var cb = $('chimeBtn');
+    if (cb) { cb.textContent = hourChime ? t('on') : t('off'); }
+    var hb = $('hourBtn');
+    if (hb) { hb.textContent = hour24 ? t('h24') : t('h12'); }
+    try { document.documentElement.setAttribute('lang', LANG); } catch (e) {}
+  }
+
+  /* ---------- gece/gündüz: gün doğumu & gün batımına göre tema ---------- */
+  /* "2026-12-24T07:32" → gün içi dakika */
+  function isoTimeToMin(s) {
+    var m = /T(\d{2}):(\d{2})/.exec(String(s || ''));
+    if (!m) { return null; }
+    return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+  }
+  /* wttr.in tarzı "07:32 AM" → gün içi dakika */
+  function parseAmPm(s) {
+    var m = /(\d{1,2}):(\d{2})\s*(AM|PM)/i.exec(String(s || ''));
+    if (!m) { return null; }
+    var h = parseInt(m[1], 10) % 12;
+    if (/PM/i.test(m[3])) { h += 12; }
+    return h * 60 + parseInt(m[2], 10);
+  }
+  function setSunTimes(daily) {
+    if (daily && daily.sunrise && daily.sunrise.length && daily.sunset && daily.sunset.length) {
+      var a = isoTimeToMin(daily.sunrise[0]), b = isoTimeToMin(daily.sunset[0]);
+      if (a !== null) { sunriseMin = a; }
+      if (b !== null) { sunsetMin = b; }
+    }
+    applyAutoTheme();
+  }
+  function setSunTimesWttr(astronomy) {
+    if (astronomy && astronomy.length) {
+      var a = parseAmPm(astronomy[0].sunrise), b = parseAmPm(astronomy[0].sunset);
+      if (a !== null) { sunriseMin = a; }
+      if (b !== null) { sunsetMin = b; }
+    }
+    applyAutoTheme();
+  }
+  /* Gündüz ise aydınlık, gece ise karanlık tema. Sunucu verisi yoksa 07:00–19:00 varsayılır. */
+  function applyAutoTheme() {
+    var d = new Date();
+    var cur = d.getHours() * 60 + d.getMinutes();
+    var light;
+    if (sunriseMin !== null && sunsetMin !== null) { light = (cur >= sunriseMin && cur < sunsetMin); }
+    else { light = (cur >= 420 && cur < 1140); }
+    if (light !== isLight) {
+      isLight = light;
+      if (isLight) { document.body.classList.add('light'); }
+      else { document.body.classList.remove('light'); }
+    }
+  }
+
+  /* ---------- saat başı kısa bip (Web Audio; varsayılan KAPALI) ---------- */
+  var audioCtx = null, lastChimeHour = -1;
+  function ensureAudio() {
+    if (audioCtx) { return audioCtx; }
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) { return null; }
+    try { audioCtx = new AC(); } catch (e) { audioCtx = null; }
+    return audioCtx;
+  }
+  /* iOS: AudioContext ilk kullanıcı dokunuşundan sonra çalışır. */
+  function unlockAudio() {
+    var ctx = ensureAudio();
+    if (ctx && ctx.state === 'suspended' && ctx.resume) { try { ctx.resume(); } catch (e) {} }
+  }
+  function playChime() {
+    var ctx = ensureAudio();
+    if (!ctx) { return; }
+    if (ctx.state === 'suspended' && ctx.resume) { try { ctx.resume(); } catch (e0) {} }
+    try {
+      var t0 = ctx.currentTime;
+      var osc = ctx.createOscillator(), gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = 880;
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.exponentialRampToValueAtTime(0.25, t0 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.35);
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(t0); osc.stop(t0 + 0.4);
+    } catch (e1) {}
   }
 
   /* ---------- hava durumu kodu eşlemesi ---------- */
@@ -552,11 +778,18 @@
       default: return 'unknown';
     }
   }
-  var DESC = {
-    clear: 'Açık', partly: 'Parçalı bulutlu', cloudy: 'Bulutlu', fog: 'Sisli',
-    drizzle: 'Çisenti', rain: 'Yağmurlu', snow: 'Karlı', thunder: 'Gök gürültülü', unknown: 'Bilinmiyor'
+  var DESC_T = {
+    tr: { clear: 'Açık', partly: 'Parçalı bulutlu', cloudy: 'Bulutlu', fog: 'Sisli',
+          drizzle: 'Çisenti', rain: 'Yağmurlu', snow: 'Karlı', thunder: 'Gök gürültülü', unknown: 'Bilinmiyor' },
+    en: { clear: 'Clear', partly: 'Partly cloudy', cloudy: 'Cloudy', fog: 'Foggy',
+          drizzle: 'Drizzle', rain: 'Rain', snow: 'Snow', thunder: 'Thunderstorm', unknown: 'Unknown' },
+    zh: { clear: '晴', partly: '多雲時晴', cloudy: '多雲', fog: '有霧',
+          drizzle: '毛毛雨', rain: '有雨', snow: '有雪', thunder: '雷雨', unknown: '未知' }
   };
-  function desc(c) { return DESC[c] || DESC.unknown; }
+  function desc(c) {
+    var L = DESC_T[LANG] || DESC_T.tr;
+    return L[c] || t('unknown');
+  }
 
   /* ---------- hava sembolleri (SVG) ----------
      iOS 9.3.5 Safari'de emoji font-size ile BÜYÜMEZ: kutunun ölçüsü artar ama glifin
@@ -636,19 +869,20 @@
 
   /* ---------- hava durumu: önce Open-Meteo, yedek wttr.in ---------- */
   function fetchWeather(lat, lon, name) {
-    setStatus('Hava durumu güncelleniyor…');
+    setStatus(t('updating'));
     var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lon +
       '&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,pressure_msl' +
       '&hourly=temperature_2m,weather_code,wind_speed_10m' +
-      '&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=4';
+      '&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset&timezone=auto&forecast_days=4';
     xhrJSON(url, function (err, json) {
       var cur = json && json.current;
       if (err || !cur) { fetchBackup(lat, lon, name, err); return; }
       var cond = wmoToCond(num(cur.weather_code));
       var hourly = hourlyOpenMeteo(json.hourly);
       if (hourly.length) { hourly[0].temp = num(cur.temperature_2m); }
+      setSunTimes(json.daily);
       render({
-        name: name || 'Bilinmiyor',
+        name: name || t('unknown'),
         temp: num(cur.temperature_2m),
         feels: num(cur.apparent_temperature),
         humidity: num(cur.relative_humidity_2m),
@@ -692,8 +926,9 @@
     var out = [];
     if (!daily || !daily.time) { return out; }
     for (var i = 0; i < daily.time.length && out.length < 4; i++) {
+      var dd = parseISODate(daily.time[i]);
       out.push({
-        day: shortDayFromISO(daily.time[i]),
+        w: dd ? dd.getDay() : -1,
         cond: wmoToCond(num(daily.weather_code[i])),
         max: num(daily.temperature_2m_max[i]),
         min: num(daily.temperature_2m_min[i])
@@ -707,7 +942,7 @@
     xhrJSON(url, function (err, json) {
       var list = json && json.current_condition;
       if (err || !list || !list.length) {
-        setStatus('Hava durumu alınamadı: ' + ((err && err.message) || (primaryError && primaryError.message) || 'bilinmeyen hata'));
+        setStatus(t('cantFetch') + ((err && err.message) || (primaryError && primaryError.message) || t('unknown')));
         return;
       }
       var cur = list[0];
@@ -719,8 +954,11 @@
       var cond = wwoToCond(num(cur.weatherCode));
       var hourly = hourlyWttr(json.weather);
       if (hourly.length) { hourly[0].temp = num(cur.temp_C); }
+      if (json.weather && json.weather.length && json.weather[0].astronomy) {
+        setSunTimesWttr(json.weather[0].astronomy);
+      }
       render({
-        name: area || 'Bilinmiyor',
+        name: area || t('unknown'),
         temp: num(cur.temp_C),
         feels: num(cur.FeelsLikeC),
         humidity: num(cur.humidity),
@@ -772,8 +1010,9 @@
       var d = days[i];
       var cond = 'unknown';
       if (d.hourly && d.hourly.length > 4) { cond = wwoToCond(num(d.hourly[4].weatherCode)); }
+      var dd = parseISODate(d.date);
       out.push({
-        day: shortDayFromISO(d.date),
+        w: dd ? dd.getDay() : -1,
         cond: cond,
         max: num(d.maxtempC),
         min: num(d.mintempC)
@@ -816,7 +1055,7 @@
     if (kmh === null || kmh === undefined || isNaN(kmh)) { return ''; }
     var b = 0;
     for (var i = 0; i < BF_LIMIT.length; i++) { if (kmh >= BF_LIMIT[i]) { b = i + 1; } }
-    return b + '. kuvvet';
+    return b + '. ' + t('force');
   }
 
   function r1(v) { return Math.round(v * 10) / 10; }
@@ -850,9 +1089,9 @@
     var labels = [], prevDay = null;
     for (var i = 0; i < items.length; i++) {
       var it = items[i];
-      if (i === 0) { labels.push('Şimdi'); }
+      if (i === 0) { labels.push(t('now')); }
       else if (prevDay !== null && it.day !== prevDay) { labels.push(pad2(it.day) + '/' + pad2(it.month)); }
-      else { labels.push(pad2(it.hour) + ':00'); }
+      else { labels.push(hourLabel(it.hour)); }
       prevDay = it.day;
     }
     return labels;
@@ -899,15 +1138,19 @@
     }
 
     var out = [];
+    /* Gece/gündüz temasına göre yazı renkleri */
+    var inkCol = isLight ? '#14212f' : '#ffffff';
+    var mutCol = isLight ? '#3c4b60' : '#c9d2e3';
+    var mut2Col = isLight ? '#26344a' : '#dfe6f2';
     out.push('<svg viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg">');
     out.push('<path d="' + smoothPath(pts) + '" fill="none" stroke="#8fe3d8" stroke-width="' +
              Math.max(2, H * 0.015) + '" stroke-linecap="round" stroke-linejoin="round"/>');
     var x0 = pts[0][0], y0 = pts[0][1];
     out.push('<line x1="' + r1(x0) + '" y1="' + r1(y0 + H * 0.03) + '" x2="' + r1(x0) + '" y2="' +
-             r1(H * 0.54) + '" stroke="#ffffff" stroke-width="' + Math.max(1, H * 0.006) +
+             r1(H * 0.54) + '" stroke="' + inkCol + '" stroke-width="' + Math.max(1, H * 0.006) +
              '" stroke-dasharray="' + r1(H * 0.02) + ' ' + r1(H * 0.03) + '" opacity="0.85"/>');
     out.push('<circle cx="' + r1(x0) + '" cy="' + r1(y0) + '" r="' + r1(H * 0.026) +
-             '" fill="#ffffff" stroke="#8fe3d8" stroke-width="' + Math.max(1, H * 0.006) + '"/>');
+             '" fill="' + inkCol + '" stroke="#8fe3d8" stroke-width="' + Math.max(1, H * 0.006) + '"/>');
 
     var labels = stripLabels(items);
     var tempFont = H * 0.125 * s;
@@ -915,11 +1158,11 @@
     var iconSize = H * 0.20 * s, iconScale = Math.round(iconSize / 64 * 10000) / 10000;
     for (i = 0; i < N; i++) {
       var cx = colW * (i + 0.5), it = items[i];
-      out.push(svgText(cx, pts[i][1] - H * 0.04, tempFont, '#c9d2e3', Math.round(it.temp) + '°', 800));
+      out.push(svgText(cx, pts[i][1] - H * 0.04, tempFont, mutCol, Math.round(it.temp) + '°', 800));
       out.push('<g transform="translate(' + r1(cx - iconSize / 2) + ',' + r1(H * 0.47) +
                ') scale(' + iconScale + ')">' + iconShapes(it.cond) + '</g>');
-      out.push(svgText(cx, H * 0.80, kuvvetFont, '#c9d2e3', beaufortLabel(it.wind), 700));
-      out.push(svgText(cx, H * 0.96, saatFont, i === 0 ? '#ffffff' : '#dfe6f2', labels[i], 800));
+      out.push(svgText(cx, H * 0.80, kuvvetFont, mutCol, beaufortLabel(it.wind), 700));
+      out.push(svgText(cx, H * 0.96, saatFont, i === 0 ? inkCol : mut2Col, labels[i], 800));
     }
     out.push('</svg>');
     box.innerHTML = out.join('');
@@ -927,36 +1170,60 @@
 
   /* ---------- çizim ---------- */
   function render(snap) {
+    lastSnap = snap;
     $('city').textContent = snap.name;
     $('icon').innerHTML = iconSVG(snap.cond);
     $('temp').textContent = Math.round(snap.temp) + '°C';
     lastHourly = snap.hourly || [];
     renderStrip(lastHourly);
     $('details').innerHTML =
-      'Hissedilen ' + Math.round(snap.feels) + '°&nbsp; · &nbsp;Nem ' + Math.round(snap.humidity) +
-      '%&nbsp; · &nbsp;Rüzgar ' + Math.round(snap.wind) + ' km/sa&nbsp; · &nbsp;Basınç ' +
+      t('feels') + ' ' + Math.round(snap.feels) + '°&nbsp; · &nbsp;' + t('humidity') + ' ' + Math.round(snap.humidity) +
+      '%&nbsp; · &nbsp;' + t('wind') + ' ' + Math.round(snap.wind) + ' km/sa&nbsp; · &nbsp;' + t('pressure') + ' ' +
       Math.round(snap.pressure) + ' hPa';
 
     var rows = [];
     for (var i = 0; i < snap.forecast.length; i++) {
       var f = snap.forecast[i];
-      rows.push(f.day + '&nbsp;' + emo(f.cond) + '&nbsp;' +
+      var dne = (f.w >= 0) ? dayShort(f.w) : '';
+      rows.push(dne + '&nbsp;' + emo(f.cond) + '&nbsp;' +
                 Math.round(f.max) + '°/' + Math.round(f.min) + '°');
     }
     $('forecast').innerHTML = rows.join('&nbsp;&nbsp;&nbsp;');
 
     var now = new Date();
-    setStatus('v10 · Kaynak: ' + snap.source + ' · güncellendi ' +
+    setStatus('v12 · ' + t('source') + ': ' + snap.source + ' · ' + t('updated') + ' ' +
               pad2(now.getHours()) + ':' + pad2(now.getMinutes()) + ':' + pad2(now.getSeconds()));
 
     fitTexts();
   }
 
-  /* ---------- saat ---------- */
+  /* Saati dile ve biçim seçimine göre yazar (12 saatte ÖÖ/ÖS veya AM/PM ekler). */
+  function timeHTML(d) {
+    if (hour24) { return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+    var h = d.getHours() % 12; if (h === 0) { h = 12; }
+    var per = d.getHours() < 12 ? t('am') : t('pm');
+    var ap = '<span class="per">' + per + '</span>';
+    var hm = h + ':' + pad2(d.getMinutes());
+    return (LANG === 'zh') ? (ap + hm) : (hm + ap);
+  }
+  /* Şerit eksenindeki saat etiketi: 24 saatte "15:00", 12 saatte "3PM"/"3下午". */
+  function hourLabel(h) {
+    if (hour24) { return pad2(h) + ':00'; }
+    var hh = h % 12; if (hh === 0) { hh = 12; }
+    var per = h < 12 ? t('am') : t('pm');
+    return (LANG === 'zh') ? (per + hh) : (hh + per);
+  }
+
+  /* ---------- saat (aynı zamanda temayı ve saat başı bip'i yönetir) ---------- */
   function tickClock() {
     var d = new Date();
-    $('tMain').textContent = pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+    $('tMain').innerHTML = timeHTML(d);
     $('date').textContent = formatDate(d);
+    applyAutoTheme();
+    if (hourChime && d.getMinutes() === 0 && d.getHours() !== lastChimeHour) {
+      lastChimeHour = d.getHours();
+      playChime();
+    }
   }
 
   /* ---------- boyut / konum uygulama ---------- */
@@ -1042,30 +1309,30 @@
   function refresh() { fetchWeather(settings.lat, settings.lon, settings.city); }
 
   function useMyLocation() {
-    if (!navigator.geolocation) { setStatus('Konum servisi kullanılamıyor.'); return; }
-    setStatus('Konum bulunuyor…');
+    if (!navigator.geolocation) { setStatus(t('geoUnavailable')); return; }
+    setStatus(t('finding'));
     navigator.geolocation.getCurrentPosition(function (pos) {
       settings.lat = pos.coords.latitude;
       settings.lon = pos.coords.longitude;
-      settings.city = 'Konumum';
+      settings.city = t('mylocation');
       saveSettings();
       refresh();
     }, function () {
-      setStatus('Konum alınamadı. “Şehir seç” kullanın.');
+      setStatus(t('geoFailed'));
     }, { enableHighAccuracy: false, timeout: 12000, maximumAge: 600000 });
   }
 
   function setCity() {
-    var name = window.prompt('Şehir adı girin', settings.city);
+    var name = window.prompt(t('askCity'), settings.city);
     if (name === null) { return; }
     name = name.replace(/^\s+|\s+$/g, '');
     if (!name) { return; }
-    setStatus(name + ' aranıyor…');
+    setStatus(name + t('searching'));
     var url = 'https://geocoding-api.open-meteo.com/v1/search?name=' +
-              encodeURIComponent(name) + '&count=1&language=tr&format=json';
+              encodeURIComponent(name) + '&count=1&language=' + LANG + '&format=json';
     xhrJSON(url, function (err, json) {
       var r = json && json.results;
-      if (err || !r || !r.length) { setStatus('“' + name + '” bulunamadı.'); return; }
+      if (err || !r || !r.length) { setStatus('“' + name + '”' + t('notFound')); return; }
       settings.city = r[0].country ? (r[0].name + ', ' + r[0].country) : r[0].name;
       settings.lat = num(r[0].latitude);
       settings.lon = num(r[0].longitude);
@@ -1078,7 +1345,15 @@
   loadSettings();
   /* Düğmeler varsayılan olarak gizli başlar; ekrana dokununca görünür. */
   document.body.classList.add('hideui');
+  applyLang();
+  var cityEl = $('city'); if (cityEl) { cityEl.textContent = t('loading'); }
+  /* Açılışta hemen bip çalmasın: son bip saati şu saate ayarlanır. */
+  lastChimeHour = new Date().getHours();
+  /* İlk kullanıcı dokunuşunda sesi aç (iOS kısıtı). */
+  document.addEventListener('touchstart', unlockAudio, false);
+  document.addEventListener('click', unlockAudio, false);
   applyAll();
+  applyAutoTheme();
   tickClock();
   setInterval(tickClock, 1000);
   setInterval(refresh, 900000);   // hava durumu 15 dakikada bir
@@ -1108,6 +1383,7 @@
     var act = t && t.getAttribute ? t.getAttribute('data-act') : null;
     if (!act) { return; }
     var c = cfg[sel];
+    var langChanged = false;
     if (act === 'size+') { c.size = clamp(+(c.size + 0.05).toFixed(2), 0.3, 3); }
     else if (act === 'size-') { c.size = clamp(+(c.size - 0.05).toFixed(2), 0.3, 3); }
     else if (act === 'up+') { c.dy = clamp(c.dy + 2, -45, 45); }
@@ -1118,6 +1394,11 @@
     else if (act === 'all-') { layout.scale = clamp(+(layout.scale - 0.05).toFixed(2), 0.6, 1.5); }
     else if (act === 'bot+') { layout.bottom = clamp(+(layout.bottom + 0.02).toFixed(2), 0.2, 0.65); }
     else if (act === 'bot-') { layout.bottom = clamp(+(layout.bottom - 0.02).toFixed(2), 0.2, 0.65); }
+    else if (act === 'lang-tr') { LANG = 'tr'; hour24 = defaultHour24(LANG); langChanged = true; }
+    else if (act === 'lang-en') { LANG = 'en'; hour24 = defaultHour24(LANG); langChanged = true; }
+    else if (act === 'lang-zh') { LANG = 'zh'; hour24 = defaultHour24(LANG); langChanged = true; }
+    else if (act === 'hour') { hour24 = !hour24; saveCfg(); applyLang(); tickClock(); renderStrip(lastHourly); return; }
+    else if (act === 'chime') { hourChime = !hourChime; saveCfg(); applyLang(); return; }
     else if (act === 'resetEl') { c.size = 1; c.dx = 0; c.dy = 0; }
     else if (act === 'reset') {
       layout.scale = 1;
@@ -1126,7 +1407,10 @@
     }
     else if (act === 'close') { $('panel').className = ''; return; }
     saveCfg();
+    applyLang();
+    if (langChanged && lastSnap) { render(lastSnap); }
     applyAll();
+    tickClock();
   });
 
   /* Tam ekran: iOS 9 Safari sekmesi araç çubuğunu gizleyemez; tek yol
@@ -1145,10 +1429,9 @@
   /* Saat hiç güncellenmediyse: büyük olasılıkla sayfa önbellekten gelmiştir.
      Bu, "Safari'de --:-- kalıyor" durumunun en sık nedenidir. */
   setTimeout(function () {
-    var t = $('tMain');
-    if (t && t.textContent === '--:--') {
-      showDiag('Saat güncellenmiyor. Sayfa Safari önbelleğinden gelmiş olabilir; ' +
-               'geçmişi temizleyip yeniden yükleyin ya da adresin sonuna ?v=10 ekleyin.');
+    var tm = $('tMain');
+    if (tm && tm.textContent === '--:--') {
+      showDiag(t('stale'));
     }
   }, 3000);
 
